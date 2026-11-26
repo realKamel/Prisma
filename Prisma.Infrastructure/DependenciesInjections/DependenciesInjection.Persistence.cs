@@ -70,7 +70,10 @@ public static partial class DependenciesInjection
             }
         );
 
-        services.AddDataProtection().PersistKeysToDbContext<AppDbContext>();
+        services
+            .AddDataProtection()
+            .SetApplicationName("Wasla")
+            .PersistKeysToDbContext<AppDbContext>();
 
         services.AddScoped<IReadonlyAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 

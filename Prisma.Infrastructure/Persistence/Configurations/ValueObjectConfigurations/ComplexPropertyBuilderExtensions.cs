@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Prisma.Domain.Entities.UserAggregate;
-using Prisma.Domain.ValueObjects;
 using Prisma.Domain.ValueObjects.AssessmentDomain;
 using Prisma.Domain.ValueObjects.Common;
 using Prisma.Domain.ValueObjects.ContentDomain;

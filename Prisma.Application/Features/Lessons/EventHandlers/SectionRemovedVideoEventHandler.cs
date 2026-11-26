@@ -13,7 +13,6 @@ internal static class SectionRemovedVideoEventHandler
     public static async Task Handle(
         SectionRemovedVideoEvent message,
         IUnitOfWork unitOfWork,
-        ISecretCipher secretCipher,
         IVideoStreamServices videoStreamServices,
         CancellationToken cancellationToken
     )
@@ -29,12 +28,12 @@ internal static class SectionRemovedVideoEventHandler
             return;
         }
 
-        var decryptedApiKey = secretCipher.Decrypt(video.VideoLibrary.LibraryApiKey);
+        // var decryptedApiKey = secretCipher.Decrypt(video.VideoLibrary.LibraryApiKey);
 
         var result = await videoStreamServices.DeleteVideoAsync(
             libraryId: video.ProviderVideoLibraryId,
             videoId: video.ProviderVideoId,
-            libraryApiKey: decryptedApiKey,
+            libraryApiKey: video.VideoLibrary.LibraryApiKey,
             cancellationToken
         );
 

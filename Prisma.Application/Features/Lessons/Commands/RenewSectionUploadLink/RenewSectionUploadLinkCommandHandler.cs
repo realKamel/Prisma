@@ -20,7 +20,6 @@ internal sealed class RenewSectionUploadLinkCommandHandler(
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUserService,
     IVideoStreamServices videoStreamServices,
-    ISecretCipher secretCipher,
     ILibraryQueryService libraryQueryService
 ) : IRequestHandler<RenewSectionUploadLinkCommand, Result<RenewSectionUploadLinkResponse>>
 {
@@ -99,13 +98,13 @@ internal sealed class RenewSectionUploadLinkCommandHandler(
             videoId = sectionInfo.VideoId.Value;
         }
 
-        var decryptedLibraryApi = secretCipher.Decrypt(library.LibraryApiKey);
+        // var decryptedLibraryApi = secretCipher.Decrypt(library.LibraryApiKey);
 
         var expiryTime = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds();
 
         var signature = TusUploadSigner.GenerateUploadSignature(
             libraryId: providerLibraryId,
-            apiKey: decryptedLibraryApi,
+            apiKey: library.LibraryApiKey,
             expirationTime: expiryTime,
             videoId: videoId
         );

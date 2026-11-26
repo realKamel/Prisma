@@ -5,8 +5,7 @@ using Prisma.Application.Abstractions.Encryption;
 
 namespace Prisma.Infrastructure.Encryption;
 
-public sealed class BunnyWebhookSignatureVerifier(ISecretCipher secretCipher)
-    : IWebhookSignatureVerifier
+public sealed class BunnyWebhookSignatureVerifier() : IWebhookSignatureVerifier
 {
     private const string SupportedVersion = "v1";
     private const string SupportedAlgorithm = "hmac-sha256";
@@ -76,11 +75,11 @@ public sealed class BunnyWebhookSignatureVerifier(ISecretCipher secretCipher)
             return false;
         }
 
-        var readOnlyApiKey = secretCipher.Decrypt(encryptedReadOnlyApiKey);
+        // var readOnlyApiKey = secretCipher.Decrypt(encryptedReadOnlyApiKey);
 
         // The body is already raw bytes, we hash it directly.
         // Only the key needs encoding.
-        var keyByteCount = Encoding.UTF8.GetByteCount(readOnlyApiKey);
+        var keyByteCount = Encoding.UTF8.GetByteCount(encryptedReadOnlyApiKey);
 
         byte[]? rentedKey = null;
 
@@ -94,7 +93,7 @@ public sealed class BunnyWebhookSignatureVerifier(ISecretCipher secretCipher)
             // Slice down to the actual key length.
             keyBytes = keyBytes[..keyByteCount];
 
-            Encoding.UTF8.GetBytes(readOnlyApiKey, keyBytes);
+            Encoding.UTF8.GetBytes(encryptedReadOnlyApiKey, keyBytes);
 
             Span<byte> expectedHash = stackalloc byte[Sha256ByteLength];
 

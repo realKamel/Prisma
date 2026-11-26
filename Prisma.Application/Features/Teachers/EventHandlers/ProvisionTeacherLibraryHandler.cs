@@ -13,13 +13,12 @@ public static class ProvisionTeacherLibraryHandler
     public static async Task Handle(
         TeacherCreatedEvent message,
         IUnitOfWork unitOfWork,
-        ISecretCipher secretCipher,
         IVideoLibraryService videoLibraryService,
         CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(message);
-        ArgumentNullException.ThrowIfNull(secretCipher);
+        // ArgumentNullException.ThrowIfNull(secretCipher);
         ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(videoLibraryService);
 
@@ -62,8 +61,8 @@ public static class ProvisionTeacherLibraryHandler
 
             library.ConfigureProviderCredentials(
                 config.ExternalLibraryId,
-                secretCipher.Encrypt(config.ApiKey),
-                secretCipher.Encrypt(config.ReadOnlyApiKey)
+                config.ApiKey,
+                config.ReadOnlyApiKey
             );
 
             await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -1,18 +1,13 @@
 using Ardalis.Result;
 using MediatR;
-using Prisma.Application.Abstractions.Encryption;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Abstractions.VideoServices;
 using Prisma.Application.Common.Constants;
 using Prisma.Application.Features.Lessons.Dtos;
 using Prisma.Application.Features.Lessons.Helpers;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
-using Prisma.Domain.Specifications.Assistants;
 using Prisma.Domain.Specifications.Lessons;
-using Prisma.Domain.Specifications.VideoLibrarySpecs;
 
 namespace Prisma.Application.Features.Lessons.Commands.CreateLessonSection;
 
@@ -20,8 +15,7 @@ internal sealed class CreateLessonSectionCommandHandler(
     ICurrentUserService currentUserService,
     IUnitOfWork unitOfWork,
     IVideoStreamServices streamServices,
-    ILibraryQueryService libraryQueryService,
-    ISecretCipher secretCipher
+    ILibraryQueryService libraryQueryService
 )
     : IRequestHandler<
         CreateLessonSectionCommand,
@@ -71,11 +65,11 @@ internal sealed class CreateLessonSectionCommandHandler(
             return Result.Error("The user's library isn't active yet. Try again later.");
         }
 
-        var decryptedLibraryApiKey = secretCipher.Decrypt(library.LibraryApiKey);
+        // var decryptedLibraryApiKey = secretCipher.Decrypt(library.LibraryApiKey);
 
         var createdVideoResult = await streamServices.CreateVideoAsync(
             providerLibraryId,
-            decryptedLibraryApiKey,
+            library.LibraryApiKey,
             request.Title,
             cancellationToken
         );

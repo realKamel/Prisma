@@ -3,7 +3,6 @@ using Ardalis.Result;
 using Prisma.Application.Abstractions.Authorization;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Messaging;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.DTOs.Auth;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
@@ -66,12 +65,28 @@ public sealed class LoginCommandHandler(
 
         var permissionList = permissions.Select(c => c.Value).ToArray();
 
-        var accessToken = jwtTokenService.GenerateAccessToken(
-            user.Id,
-            user.Email,
-            roles,
-            permissions
-        );
+        string accessToken;
+        if (user is Teacher or Assistant)
+        {
+            var workspaceId = user is Teacher ? user.Id : (user as Assistant)?.TeacherId;
+
+            accessToken = jwtTokenService.GenerateAccessToken(
+                user.Id,
+                user.Email,
+                roles,
+                permissions,
+                workspaceId
+            );
+        }
+        else
+        {
+            accessToken = jwtTokenService.GenerateAccessToken(
+                user.Id,
+                user.Email,
+                roles,
+                permissions
+            );
+        }
 
         var refreshToken = jwtTokenService.GenerateRefreshToken();
 

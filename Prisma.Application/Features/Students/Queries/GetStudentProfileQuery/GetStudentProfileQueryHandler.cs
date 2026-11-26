@@ -1,7 +1,6 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Students;
@@ -9,26 +8,31 @@ using Prisma.Domain.Specifications.Students;
 namespace Prisma.Application.Features.Students.Queries.GetStudentProfileQuery;
 
 public class GetStudentProfileQueryHandler(
-    IUnitOfWork _unitOfWork,
-    ICurrentUserService _currentUserService
-) : IRequestHandler<GetStudentProfileQuery, Result<StudentProfileDto>>
+    IUnitOfWork unitOfWork,
+    ICurrentUserService currentUserService
+) : IQueryHandler<GetStudentProfileQuery, Result<StudentProfileDto>>
 {
     public async Task<Result<StudentProfileDto>> Handle(
         GetStudentProfileQuery request,
         CancellationToken cancellationToken
     )
     {
-        var userId = _currentUserService.UserId;
-        if (userId == null)
-            return Result.Unauthorized("User is not authenticated.");
+        var userId = currentUserService.UserId;
 
-        var studentRepository = _unitOfWork.GetOrCreateRepository<Student, Guid>();
+        if (userId == null)
+        {
+            return Result.Unauthorized("User is not authenticated.");
+        }
+
+        var studentRepository = unitOfWork.GetOrCreateRepository<Student, Guid>();
 
         var spec = new StudentWithProfileSpec(userId.Value);
         var student = await studentRepository.FirstOrDefaultAsync(spec, cancellationToken);
 
         if (student == null)
+        {
             return Result.NotFound($"Student with id '{userId.Value}' was not found");
+        }
 
         var profileDto = new StudentProfileDto(
             FirstName: student.FirstName ?? string.Empty,

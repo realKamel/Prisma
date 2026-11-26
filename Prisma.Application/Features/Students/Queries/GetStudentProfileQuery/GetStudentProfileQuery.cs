@@ -1,12 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Text;
-using MediatR;
 using Ardalis.Result;
+using Prisma.Application.Abstractions.Messaging;
 
 namespace Prisma.Application.Features.Students.Queries.GetStudentProfileQuery;
 
-public record GetStudentProfileQuery() : IRequest<Result<StudentProfileDto>>;
+public record GetStudentProfileQuery : IQuery<Result<StudentProfileDto>>;
 
 public record StudentProfileDto(
     string FirstName,

@@ -17,7 +17,6 @@ using Prisma.API.Middlewares;
 using Prisma.Application;
 using Prisma.Application.Abstractions.BackgroundJobs;
 using Prisma.Application.Abstractions.Localization;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
 using Prisma.Domain.Common;
 using Prisma.Domain.Exceptions;
@@ -166,7 +165,7 @@ public static partial class WebAppHelper
         jobService.AddOrUpdateRecurring<QuizAttemptFinalizationJob>(
             JobQueues.QuizAttemptFinalization,
             x => x.FinalizeExpiredAttempts(CancellationToken.None),
-            Cron.MinuteInterval(5) // Every 5 minutes
+            Cron.Daily()
         );
     }
 

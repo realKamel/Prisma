@@ -1,8 +1,7 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Abstractions.ObjectStorage;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.DTOs;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Interfaces;
@@ -14,9 +13,9 @@ internal class GetStudentHistoryQueryHandler(
     ICurrentUserService currentUserService,
     IUnitOfWork unitOfWork,
     IStorageService storageService
-) : IRequestHandler<GetPaginatedStudentHistoryQuery, Result<PaginatedList<HistoryDto>>>
+) : IQueryHandler<GetPaginatedStudentHistoryQuery, Result<PagedList<HistoryDto>>>
 {
-    public async Task<Result<PaginatedList<HistoryDto>>> Handle(
+    public async Task<Result<PagedList<HistoryDto>>> Handle(
         GetPaginatedStudentHistoryQuery request,
         CancellationToken cancellationToken
     )
@@ -37,7 +36,7 @@ internal class GetStudentHistoryQueryHandler(
 
         if (totalCount == 0)
         {
-            return new PaginatedList<HistoryDto>(
+            return new PagedList<HistoryDto>(
                 [],
                 0,
                 request.PaginationParams.PageNumber,
@@ -108,7 +107,7 @@ internal class GetStudentHistoryQueryHandler(
         );
         var result = await Task.WhenAll(tasks);
 
-        return new PaginatedList<HistoryDto>(
+        return new PagedList<HistoryDto>(
             result,
             totalCount,
             request.PaginationParams.PageNumber,

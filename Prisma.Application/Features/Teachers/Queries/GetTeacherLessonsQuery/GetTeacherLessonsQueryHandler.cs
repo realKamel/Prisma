@@ -114,7 +114,7 @@ internal sealed class GetTeacherLessonsQueryHandler(
         );
 
         return new TeacherLessonsResponse(
-            new PaginatedList<TeacherLessonDto>(
+            new PagedList<TeacherLessonDto>(
                 items,
                 count,
                 request.PaginationParams.PageNumber,

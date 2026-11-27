@@ -1,8 +1,7 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Abstractions.ObjectStorage;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
@@ -15,7 +14,7 @@ internal class GetTeacherCatalogQueryHandler(
     ICurrentUserService currentUserService,
     IIdentityService identityService,
     IStorageService storageService
-) : IRequestHandler<GetTeacherCatalogQuery, Result<TeacherCatalogResponse>>
+) : IQueryHandler<GetTeacherCatalogQuery, Result<TeacherCatalogResponse>>
 {
     private const int AvatarLinkLifetimeInMinutes = 24 * 60;
 
@@ -57,9 +56,7 @@ internal class GetTeacherCatalogQueryHandler(
                     x.Subject,
                     x.Lessons.Count,
                     x.IsFeatured,
-                    x.ProfileImageFile == null
-                        ? null
-                        : x.ProfileImageFile.ObjectStorage.BucketName,
+                    x.ProfileImageFile == null ? null : x.ProfileImageFile.ObjectStorage.BucketName,
                     x.ProfileImageFile == null ? null : x.ProfileImageFile.ObjectKey,
                     x.AcademicYears.Select(y => new AcademicYearDto(
                             y.AcademicYear.PublicId.ToString(),

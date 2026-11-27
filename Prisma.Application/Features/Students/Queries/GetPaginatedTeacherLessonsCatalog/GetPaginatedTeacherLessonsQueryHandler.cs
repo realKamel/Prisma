@@ -1,8 +1,7 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Abstractions.ObjectStorage;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Students.Queries.GetPaginatedLessonsCatalog;
 using Prisma.Domain.Entities.LessonAggregate;
@@ -17,9 +16,9 @@ internal sealed class GetPaginatedTeacherLessonsQueryHandler(
     ICurrentUserService currentUser,
     IUnitOfWork unitOfWork,
     IStorageService storageService
-) : IRequestHandler<GetPaginatedTeacherLessonsQuery, Result<PaginatedList<LessonCatalogDto>>>
+) : IQueryHandler<GetPaginatedTeacherLessonsQuery, Result<PagedList<LessonCatalogDto>>>
 {
-    public async Task<Result<PaginatedList<LessonCatalogDto>>> Handle(
+    public async Task<Result<PagedList<LessonCatalogDto>>> Handle(
         GetPaginatedTeacherLessonsQuery request,
         CancellationToken cancellationToken
     )
@@ -73,7 +72,7 @@ internal sealed class GetPaginatedTeacherLessonsQueryHandler(
             .OfType<LessonCatalogDto>()
             .ToList();
 
-        return new PaginatedList<LessonCatalogDto>()
+        return new PagedList<LessonCatalogDto>()
         {
             Items = [.. result],
             PageNumber = request.Pagination.PageNumber,

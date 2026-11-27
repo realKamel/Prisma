@@ -1,11 +1,11 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.DTOs;
 
 namespace Prisma.Application.Features.Students.Queries.GetStudentHistoryQuery;
 
 public record GetPaginatedStudentHistoryQuery(PaginationParams PaginationParams)
-    : IRequest<Result<PaginatedList<HistoryDto>>>;
+    : IQuery<Result<PagedList<HistoryDto>>>;
 
 public record HistoryDto(
     Guid? LessonId,
@@ -19,6 +19,5 @@ public record HistoryDto(
     DateTimeOffset? ExpiresAt,
     decimal? QuizDegree,
     decimal? QuizScore,
-
     double? LessonPercentage
 );

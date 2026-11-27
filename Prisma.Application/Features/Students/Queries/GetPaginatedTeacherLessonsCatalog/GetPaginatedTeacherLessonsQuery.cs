@@ -1,5 +1,5 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Students.Queries.GetPaginatedLessonsCatalog;
 
@@ -9,4 +9,4 @@ public record GetPaginatedTeacherLessonsQuery(
     Guid TeacherId,
     string? Keyword,
     PaginationParams Pagination
-) : IRequest<Result<PaginatedList<LessonCatalogDto>>>;
+) : IQuery<Result<PagedList<LessonCatalogDto>>>;

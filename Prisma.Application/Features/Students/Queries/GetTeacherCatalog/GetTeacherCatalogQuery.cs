@@ -1,13 +1,13 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.DTOs;
 
 namespace Prisma.Application.Features.Students.Queries.GetTeacherCatalog;
- 
-public record GetTeacherCatalogQuery(string? Search, PaginationParams Pagination)
-    : IRequest<Result<TeacherCatalogResponse>>;
 
-public record TeacherDto(
+public record GetTeacherCatalogQuery(string? Search, PaginationParams Pagination)
+    : IQuery<Result<TeacherCatalogResponse>>;
+
+public sealed record TeacherDto(
     string Id,
     string FirstName,
     string SecondName,
@@ -18,10 +18,10 @@ public record TeacherDto(
     IReadOnlyList<AcademicYearDto> AcademicYears
 );
 
-public record AcademicYearDto(string Id, string Name);
+public sealed record AcademicYearDto(string Id, string Name);
 
-
-public record TeacherCatalogResponse : PaginatedList<TeacherDto>
+//FIXME: why to inherit ?
+public sealed record TeacherCatalogResponse : PagedList<TeacherDto>
 {
     public TeacherCatalogResponse(
         IReadOnlyCollection<TeacherDto> items,

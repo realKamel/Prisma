@@ -3,6 +3,7 @@ using Ardalis.Result;
 using MediatR;
 using Prisma.Application.Abstractions.Authorization;
 using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Common.Constants;
 
 namespace Prisma.Application.Common.Behaviors;
 
@@ -25,24 +26,23 @@ internal sealed class AuthorizationBehavior<TRequest, TResponse>(
 
         if (requiresAuthorization && !currentUser.UserId.HasValue)
         {
-            return CreateFailure(
-                nameof(Result.Unauthorized),
-                "Must Be Logged in First, Login and Try Again."
-            );
+            return CreateFailure(nameof(Result.Unauthorized), "Must be logged in first.");
         }
 
+        // 1. Check whether the user has an allowed role.
         if (
-            request.RequiredPermissions?.Count > 0
+            request.RequiredRoles?.Count > 0
             && !currentUser.IsInAnyRole(request.RequiredRoles, cancellationToken)
         )
         {
-            return CreateFailure(
-                nameof(Result.Forbidden),
-                "User does not have the required role or permissions."
-            );
+            return CreateFailure(nameof(Result.Forbidden), "User does not have the required role.");
         }
 
-        if (request.RequiredPermissions?.Count > 0)
+        // 2. Only assistants need permission checks.
+        if (
+            request.RequiredPermissions?.Count > 0
+            && currentUser.IsInRole(AppRoles.Assistant, cancellationToken)
+        )
         {
             var hasPermissions = await identityService.HasPermissionsAsync(
                 currentUser.UserId!.Value,
@@ -50,11 +50,12 @@ internal sealed class AuthorizationBehavior<TRequest, TResponse>(
                 cancellationToken
             );
 
+            // todo we must check for equality as well
             if (!hasPermissions.IsSuccess)
             {
                 return CreateFailure(
                     nameof(Result.Forbidden),
-                    "User does not have the required permissions."
+                    "Assistant does not have the required permissions."
                 );
             }
         }
@@ -72,34 +73,34 @@ internal sealed class AuthorizationBehavior<TRequest, TResponse>(
             && responseType.GetGenericTypeDefinition() == typeof(Result<>)
         )
         {
-            return (TResponse)InvokeResultFactory(responseType, methodName, message);
+            return (TResponse)InvokeResultFactory(responseType, methodName);
         }
 
         // Result
         if (responseType == typeof(Result))
         {
-            return (TResponse)InvokeResultFactory(responseType, methodName, message);
-        }
-
-        // Preserve exception-based handling for non-Result responses.
-        if (methodName == nameof(Result.Unauthorized))
-        {
-            throw new UnauthorizedAccessException(message);
+            return (TResponse)InvokeResultFactory(responseType, methodName);
         }
 
         throw new UnauthorizedAccessException(message);
     }
 
-    private static object InvokeResultFactory(Type responseType, string methodName, string message)
+    private static object InvokeResultFactory(Type responseType, string methodName)
     {
-        MethodInfo factory = responseType
+        MethodInfo? factory = responseType
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
-            .First(method =>
-                method.Name == methodName
-                && method.GetParameters().Length == 1
-                && method.GetParameters()[0].ParameterType == typeof(string)
+            .FirstOrDefault(method =>
+                method.Name == methodName && method.GetParameters().Length == 0
             );
 
-        return factory.Invoke(null, [message])!;
+        if (factory is null)
+        {
+            throw new InvalidOperationException(
+                $"Factory method '{methodName}' was not found "
+                    + $"on response type '{responseType.FullName}'."
+            );
+        }
+
+        return factory.Invoke(null, null)!;
     }
 }

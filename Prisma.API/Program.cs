@@ -116,7 +116,7 @@ public class Program
 
             app.MapWolverineEndpoints();
 
-            app.MapChatHub();
+            app.MapHubs();
 
             await app.RunAsync();
         }

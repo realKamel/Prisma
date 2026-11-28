@@ -12,7 +12,7 @@ public static partial class WebAppHelper
         services.AddScoped<IChatHubService, ChatHubService<ChatHub>>();
     }
 
-    internal static void MapChatHub(this WebApplication app)
+    internal static void MapHubs(this WebApplication app)
     {
         app.MapHub<ChatHub>("api/hubs/chat");
     }

@@ -78,7 +78,7 @@ public static partial class WebAppHelper
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
         //Application Services
-        services.AddApplicationServices(configuration);
+        services.AddApplicationServices(configuration, hostEnvironment);
 
         //Infrastructure Services
         services.AddInfrastructureServices(configuration, hostEnvironment);

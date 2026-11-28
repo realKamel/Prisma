@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.FeatureManagement;
 using Prisma.Application.Common.Behaviors;
 using Prisma.Application.Common.Constants;
@@ -14,7 +15,8 @@ public static class DependenciesInjection
 {
     public static void AddApplicationServices(
         this IServiceCollection services,
-        IConfiguration configuration
+        IConfiguration configuration,
+        IHostEnvironment hostEnvironment
     )
     {
         services.AddValidatorsFromAssemblyContaining<ApplicationAssemblyMarker>();
@@ -25,7 +27,13 @@ public static class DependenciesInjection
         // Register the pipeline behavior
 
         // 1. LOGGING (Outermost) - Measures total execution time, including authorization and cache hits.
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
+
+        services.AddTransient(
+            typeof(IPipelineBehavior<,>),
+            hostEnvironment.IsProduction()
+                ? typeof(LoggingBehavior<,>)
+                : typeof(DevLoggingBehavior<,>)
+        );
 
         // 2. Authorization - Ensures the current user is authorized before accessing cached data or executing the handler
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuthorizationBehavior<,>));

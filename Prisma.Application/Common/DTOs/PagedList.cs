@@ -1,6 +1,6 @@
 namespace Prisma.Application.Common.DTOs;
 
-public sealed record PagedList<T>
+public record PagedList<T>
 {
     public IReadOnlyCollection<T> Items { get; init; }
     public int PageNumber { get; init; }
@@ -24,7 +24,7 @@ public sealed record PagedList<T>
     /// <summary>
     /// Parameterless constructor required for JSON deserialization (System.Text.Json / Newtonsoft)
     /// </summary>
-    public PagedList()
+    private PagedList()
     {
         Items = [];
     }

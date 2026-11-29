@@ -166,8 +166,24 @@ public sealed class Conversation : BaseEntity<Guid>
         return Result.Success(conversation);
     }
 
-    public Result<Message> AddMessage(Guid senderId, string content, DateTimeOffset? sentAt = null)
+    public Result<Message> AddMessage(
+        Guid senderId,
+        string content,
+        DateTimeOffset? sentAt = null,
+        Guid? clientMessageId = null
+    )
     {
+        // A retry of send that already landed returns the stored message, not a duplicate.
+        if (clientMessageId is { } clientId && clientId != Guid.Empty)
+        {
+            var existing = _messages.FirstOrDefault(message => message.ClientMessageId == clientId);
+
+            if (existing is not null)
+            {
+                return Result.Success(existing);
+            }
+        }
+
         var validationErrors = new List<ValidationError>();
 
         if (!HasMember(senderId))
@@ -211,7 +227,7 @@ public sealed class Conversation : BaseEntity<Guid>
         }
 
         var timestamp = sentAt ?? DateTimeOffset.UtcNow;
-        var message = Message.Create(Id, senderId, normalizedContent, timestamp);
+        var message = Message.Create(Id, senderId, normalizedContent, timestamp, clientMessageId);
 
         _messages.Add(message);
         LastMessageAt = timestamp;

@@ -6,8 +6,6 @@ using Prisma.Domain.Repositories;
 
 namespace Prisma.Infrastructure.Persistence.Repositories;
 
-// Public so Wolverine's codegen can resolve it for event handler dependencies
-// without falling back to service location.
 public sealed class ConversationRepository(AppDbContext dbContext) : IConversationRepository
 {
     public async Task AddAsync(
@@ -18,18 +16,6 @@ public sealed class ConversationRepository(AppDbContext dbContext) : IConversati
         dbContext.Set<Conversation>().Add(conversation);
     }
 
-    /// <summary>
-    /// Tracks a message created by <see cref="Conversation.AddMessage"/> as Added.
-    /// Messages are immutable and carry a client-generated Guid key, so once the aggregate
-    /// hands one back it must be inserted explicitly; relying on change detection over the
-    /// (not loaded) Messages collection would emit an UPDATE against a row that does not
-    /// exist yet and fail with a DbUpdateConcurrencyException.
-    /// </summary>
-    public void AddMessage(Message message)
-    {
-        dbContext.Set<Message>().Add(message);
-    }
-
     public Task<Conversation?> GetByIdAsync(
         Guid conversationId,
         CancellationToken cancellationToken = default
@@ -38,6 +24,8 @@ public sealed class ConversationRepository(AppDbContext dbContext) : IConversati
         return dbContext
             .Set<Conversation>()
             .Include(conversation => conversation.Members)
+            .Include(x => x.Messages)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(
                 conversation => conversation.Id == conversationId,
                 cancellationToken

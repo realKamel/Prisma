@@ -1,7 +1,6 @@
 using Ardalis.Result;
 using Prisma.Domain.Common;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.UserAggregate;
 
 namespace Prisma.Domain.Aggregates.VideoLibraryAggregate;
 
@@ -9,7 +8,6 @@ public sealed class VideoLibrary : BaseEntity
 {
     private VideoLibrary() { }
 
-    //TODO: should have UniqueIdx ?
     public long? ProviderLibraryId { get; private set; }
     public long TrafficUsage { get; private set; }
     public long StorageUsage { get; private set; }

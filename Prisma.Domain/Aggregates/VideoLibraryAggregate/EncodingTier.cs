@@ -1,4 +1,4 @@
-namespace Prisma.Domain.Entities.UserAggregate;
+namespace Prisma.Domain.Aggregates.VideoLibraryAggregate;
 
 public enum EncodingTier
 {

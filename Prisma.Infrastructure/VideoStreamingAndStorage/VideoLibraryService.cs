@@ -8,7 +8,7 @@ using Prisma.Infrastructure.ExternalServices.BunnyApi.Core;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Core.AddVideoLibrary;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Core.UpdateVideoLibrary;
 using Prisma.Infrastructure.Helpers;
-using EncodingTier = Prisma.Domain.Entities.UserAggregate.EncodingTier;
+using EncodingTier = Prisma.Domain.Aggregates.VideoLibraryAggregate.EncodingTier;
 
 namespace Prisma.Infrastructure.VideoStreamingAndStorage;
 

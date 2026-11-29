@@ -72,13 +72,12 @@ internal sealed class GetPaginatedTeacherLessonsQueryHandler(
             .OfType<LessonCatalogDto>()
             .ToList();
 
-        return new PagedList<LessonCatalogDto>()
-        {
-            Items = [.. result],
-            PageNumber = request.Pagination.PageNumber,
-            PageSize = request.Pagination.PageSize,
-            TotalCount = lessonCount,
-        };
+        return new PagedList<LessonCatalogDto>(
+            result,
+            lessonCount,
+            request.Pagination.PageNumber,
+            request.Pagination.PageSize
+        );
     }
 
     // private LessonCatalogDto MapLesson(Lesson lesson, Guid studentId, ICollection<Lesson> allLessons)

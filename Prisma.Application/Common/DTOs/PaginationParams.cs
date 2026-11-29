@@ -1,6 +1,6 @@
 namespace Prisma.Application.Common.DTOs;
 
-public record PaginationParams
+public sealed record PaginationParams
 {
     private const int maxPageSize = 50;
 

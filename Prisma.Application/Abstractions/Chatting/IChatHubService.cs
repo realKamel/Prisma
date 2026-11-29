@@ -8,9 +8,12 @@ namespace Prisma.Application.Abstractions.Chatting;
 /// </summary>
 public interface IChatHubService
 {
-    Task SendMessageAsync(ChatMessageDto message, CancellationToken cancellationToken = default);
+    Task BroadcastMessageAsync(
+        ChatMessageDto message,
+        CancellationToken cancellationToken = default
+    );
 
-    Task SendReadReceiptAsync(
+    Task BroadcastReadReceiptAsync(
         MessageReadReceiptDto receipt,
         CancellationToken cancellationToken = default
     );

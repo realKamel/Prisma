@@ -1,12 +1,12 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Prisma.Application.Abstractions.Chatting;
+using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Features.Chats;
 using Prisma.Application.Features.Chats.Dtos;
 using Prisma.Domain.Entities.ChatAggregate;
-using Prisma.Infrastructure.Persistence;
 
-namespace Prisma.Infrastructure.RealTime;
+namespace Prisma.Infrastructure.Chatting;
 
 /// <summary>
 /// SignalR bridge. Generic over the concrete hub type so the hub itself stays in the
@@ -14,11 +14,12 @@ namespace Prisma.Infrastructure.RealTime;
 /// </summary>
 public sealed class ChatHubService<THub>(
     IHubContext<THub, IChatHubClient> hubContext,
-    AppDbContext dbContext
+    IReadonlyAppDbContext dbContext,
+    TimeProvider timeProvider
 ) : IChatHubService
     where THub : Hub<IChatHubClient>
 {
-    public Task SendMessageAsync(
+    public Task BroadcastMessageAsync(
         ChatMessageDto message,
         CancellationToken cancellationToken = default
     )
@@ -28,7 +29,7 @@ public sealed class ChatHubService<THub>(
             .ReceiveMessage(message);
     }
 
-    public Task SendReadReceiptAsync(
+    public Task BroadcastReadReceiptAsync(
         MessageReadReceiptDto receipt,
         CancellationToken cancellationToken = default
     )
@@ -54,20 +55,24 @@ public sealed class ChatHubService<THub>(
     )
     {
         var conversationIds = await dbContext
-            .Set<ConversationMember>()
-            .AsNoTracking()
+            .Entity<ConversationMember, Guid>()
             .Where(member => member.UserId == userId)
             .Select(member => member.ConversationId)
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        var presence = new PresenceChangedDto(userId, isOnline, DateTimeOffset.UtcNow);
+        var presence = new PresenceChangedDto(
+            userId,
+            isOnline,
+            OccurredAt: timeProvider.GetUtcNow()
+        );
 
-        foreach (var conversationId in conversationIds)
-        {
-            await hubContext
-                .Clients.Group(ChatGroups.Conversation(conversationId))
-                .UserPresenceChanged(presence);
-        }
+        await Task.WhenAll(
+            conversationIds.Select(conversationId =>
+                hubContext
+                    .Clients.Group(ChatGroups.Conversation(conversationId))
+                    .UserPresenceChanged(presence)
+            )
+        );
     }
 }

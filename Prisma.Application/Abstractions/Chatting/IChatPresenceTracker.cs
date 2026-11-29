@@ -2,7 +2,7 @@ namespace Prisma.Application.Abstractions.Chatting;
 
 public interface IChatPresenceTracker
 {
-    Task TrackConnectionAsync(
+    Task<bool> TrackConnectionAsync(
         Guid userId,
         string connectionId,
         CancellationToken cancellationToken = default

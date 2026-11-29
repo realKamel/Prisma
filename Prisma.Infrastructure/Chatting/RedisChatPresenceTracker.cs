@@ -2,16 +2,16 @@ using Microsoft.Extensions.DependencyInjection;
 using Prisma.Application.Abstractions.Chatting;
 using StackExchange.Redis;
 
-namespace Prisma.Infrastructure.RealTime;
+namespace Prisma.Infrastructure.Chatting;
 
-// Public so Wolverine's codegen can resolve it for event handler dependencies.
 public sealed class RedisChatPresenceTracker(
     [FromKeyedServices("messaging")] IConnectionMultiplexer connectionMultiplexer
 ) : IChatPresenceTracker
 {
     private static readonly TimeSpan ConnectionSetTtl = TimeSpan.FromDays(1);
 
-    public async Task TrackConnectionAsync(
+    //TODO: be aware of race conditions under concurrent connections
+    public async Task<bool> TrackConnectionAsync(
         Guid userId,
         string connectionId,
         CancellationToken cancellationToken = default
@@ -20,8 +20,11 @@ public sealed class RedisChatPresenceTracker(
         var database = connectionMultiplexer.GetDatabase();
         var key = UserConnectionsKey(userId);
 
-        await database.SetAddAsync(key, connectionId);
+        var added = await database.SetAddAsync(key, connectionId);
+
         await database.KeyExpireAsync(key, ConnectionSetTtl);
+
+        return added && await database.SetLengthAsync(key) == 1;
     }
 
     public async Task<bool> DisconnectConnectionAsync(

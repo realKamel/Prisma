@@ -3,7 +3,7 @@ using Prisma.Application.Abstractions.Chatting;
 using Prisma.Application.Features.Chats.Dtos;
 using StackExchange.Redis;
 
-namespace Prisma.Infrastructure.RealTime;
+namespace Prisma.Infrastructure.Chatting;
 
 // Public so Wolverine's codegen can resolve it for event handler dependencies.
 public sealed class RedisUnreadBadgeStore(

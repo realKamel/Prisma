@@ -1,10 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.Text;
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Features.Lessons.Queries.GetLessonEditorDetails;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
@@ -17,7 +13,7 @@ internal sealed class GetLessonFormOptionsQueryHandler(
     IUnitOfWork unitOfWork,
     IIdentityService identityService,
     ICurrentUserService currentUserService
-) : IRequestHandler<GetLessonFormOptionsQuery, Result<LessonFormOptionsResponseDto>>
+) : IQueryHandler<GetLessonFormOptionsQuery, Result<LessonFormOptionsResponseDto>>
 {
     public async Task<Result<LessonFormOptionsResponseDto>> Handle(
         GetLessonFormOptionsQuery request,

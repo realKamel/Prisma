@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Prisma.Domain.Aggregates.FileObjectAggregate;
-using Prisma.Domain.Aggregates.ObjectLibraryAggregate;
 
 namespace Prisma.Infrastructure.Persistence.Configurations;
 
@@ -16,5 +15,7 @@ internal sealed class FileObjectConfiguration : IEntityTypeConfiguration<FileObj
             .HasConversion(status => status.Value, value => FileStatus.FromValue(value));
 
         builder.Property<uint>("xmin").IsRowVersion();
+
+        builder.HasQueryFilter(x => !x.IsDeleted);
     }
 }

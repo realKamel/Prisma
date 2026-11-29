@@ -25,15 +25,24 @@ public sealed class FileStatus : SmartEnum<FileStatus>
     private FileStatus(string name, int value)
         : base(name, value) { }
 
-    public bool CanTransitionTo(FileStatus target) =>
-        this switch
+    public bool CanTransitionTo(FileStatus target)
+    {
+        switch (this)
         {
-            var s when s == PendingUpload => target == PendingScan,
-            var s when s == PendingScan => target == Scanning,
-            var s when s == Scanning => target == Available
-                || target == Rejected
-                || target == ScanFailed,
-            var s when s == ScanFailed => target == PendingScan,
-            _ => false,
-        };
+            case var current when current == PendingUpload:
+                return target == PendingScan || target == Available;
+
+            case var current when current == PendingScan:
+                return target == Scanning;
+
+            case var current when current == Scanning:
+                return target == Available || target == Rejected || target == ScanFailed;
+
+            case var current when current == ScanFailed:
+                return target == PendingScan;
+
+            default:
+                return false;
+        }
+    }
 }

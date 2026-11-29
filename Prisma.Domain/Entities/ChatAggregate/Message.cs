@@ -11,7 +11,8 @@ public sealed class Message : BaseEntity<Guid>
         Guid conversationId,
         Guid senderId,
         string content,
-        DateTimeOffset sentAt
+        DateTimeOffset sentAt,
+        Guid? clientMessageId
     )
     {
         Id = id;
@@ -19,6 +20,7 @@ public sealed class Message : BaseEntity<Guid>
         SenderId = senderId;
         Content = content;
         SentAt = sentAt;
+        ClientMessageId = clientMessageId;
     }
 
     public Guid ConversationId { get; private set; }
@@ -26,10 +28,14 @@ public sealed class Message : BaseEntity<Guid>
     public string Content { get; private set; } = string.Empty;
     public DateTimeOffset SentAt { get; private set; }
 
+    /// <summary>Client-generated idempotency key; null for rows written before it existed.</summary>
+    public Guid? ClientMessageId { get; private set; }
+
     internal static Message Create(
         Guid conversationId,
         Guid senderId,
         string content,
-        DateTimeOffset sentAt
-    ) => new(Guid.CreateVersion7(), conversationId, senderId, content, sentAt);
+        DateTimeOffset sentAt,
+        Guid? clientMessageId = null
+    ) => new(Guid.CreateVersion7(), conversationId, senderId, content, sentAt, clientMessageId);
 }

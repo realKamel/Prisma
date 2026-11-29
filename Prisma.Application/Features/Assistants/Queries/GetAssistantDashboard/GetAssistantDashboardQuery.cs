@@ -13,14 +13,14 @@ public class GetAssistantDashboardResponse
 {
     public DashboardTeacher Teacher { get; set; } = new(string.Empty, string.Empty);
     public List<KpiTile> Kpis { get; set; } = [];
+    public List<DashboardTask> Tasks { get; set; } = [];
     public List<ActivityItem> Activities { get; set; } = [];
-    public List<Permission> Permissions { get; set; } = [];
 }
+
+public record DashboardTask(string Id, int Count);
 
 public record DashboardTeacher(string Name, string SupervisorName);
 
-public record KpiTile(string Id, int Value, double Delta, string Trend, string Variant);
+public record KpiTile(string Id, int Value, double Delta, string Trend);
 
 public record ActivityItem(long Id, string Action, string TableName, DateTimeOffset CreatedAt);
-
-public record Permission(string Id, string Status);

@@ -31,10 +31,16 @@ public sealed class StudentsController(ISender mediator) : ApiController
 {
     [Authorize(Roles = AppRoles.Student)]
     [HttpGet("catalog")]
-    public async Task<Result<PaginatedList<LessonCatalogDto>>> GetLessonsCatalog([FromQuery] string? keyword,
-        [FromQuery] PaginationParams paginationParams, CancellationToken cancellationToken)
+    public async Task<Result<PagedList<LessonCatalogDto>>> GetLessonsCatalog(
+        [FromQuery] string? keyword,
+        [FromQuery] PaginationParams paginationParams,
+        CancellationToken cancellationToken
+    )
     {
-        return await mediator.Send(new GetPaginatedLessonsCatalogQuery(paginationParams), cancellationToken);
+        return await mediator.Send(
+            new GetPaginatedLessonsCatalogQuery(paginationParams),
+            cancellationToken
+        );
     }
 
     [Authorize(Roles = AppRoles.Student)]
@@ -60,7 +66,7 @@ public sealed class StudentsController(ISender mediator) : ApiController
         ResultStatus.NotFound,
         ResultStatus.Unauthorized
     )]
-    public async Task<Result<PaginatedList<HistoryDto>>> GetStudentHistory(
+    public async Task<Result<PagedList<HistoryDto>>> GetStudentHistory(
         [FromQuery] PaginationParams pagination,
         CancellationToken cancellationToken
     )
@@ -80,6 +86,7 @@ public sealed class StudentsController(ISender mediator) : ApiController
         var result = await mediator.Send(new GetStudentDashboardQuery(), cancellationToken);
         return result;
     }
+
     [HttpGet("dashboard/stats-history")]
     [ExpectedFailures(ResultStatus.CriticalError, ResultStatus.Error, ResultStatus.NotFound)]
     public async Task<Result<StatsHistoryDto>> GetStatsHistory(CancellationToken ct)
@@ -132,6 +139,7 @@ public sealed class StudentsController(ISender mediator) : ApiController
         var result = await mediator.Send(new GetStudentPaymentHistoryQuery(), cancellationToken);
         return result;
     }
+
     [Authorize(Roles = AppRoles.Student)]
     [HttpPost("streak")]
     [ExpectedFailures(ResultStatus.Unauthorized, ResultStatus.NotFound)]
@@ -153,15 +161,16 @@ public sealed class StudentsController(ISender mediator) : ApiController
     [Authorize(Roles = AppRoles.Student)]
     [HttpGet("practice")]
     [ExpectedFailures(ResultStatus.CriticalError, ResultStatus.Error)]
-    public async Task<Result<PracticeRoundDto>> GetPractice(CancellationToken ct) 
+    public async Task<Result<PracticeRoundDto>> GetPractice(CancellationToken ct)
     {
         var res = await mediator.Send(new GetPracticeRoundQuery(), ct);
         return res;
     }
+
     [Authorize(Roles = AppRoles.Student)]
     [HttpPost("practice/finish")]
     [ExpectedFailures(ResultStatus.CriticalError, ResultStatus.Error)]
-    public async Task<Result<FinishPracticeResultDto>> FinishPractice(CancellationToken ct) 
+    public async Task<Result<FinishPracticeResultDto>> FinishPractice(CancellationToken ct)
     {
         var res = await mediator.Send(new FinishPracticeCommand(), ct);
         return res;
@@ -172,7 +181,9 @@ public sealed class StudentsController(ISender mediator) : ApiController
     [HttpPost("practice/answer")]
     [ExpectedFailures(ResultStatus.CriticalError, ResultStatus.Error, ResultStatus.NotFound)]
     public async Task<Result<PracticeAnswerResultDto>> AnswerPractice(
-        [FromBody] SubmitPracticeAnswerCommand command, CancellationToken ct)
+        [FromBody] SubmitPracticeAnswerCommand command,
+        CancellationToken ct
+    )
     {
         var res = await mediator.Send(command, ct);
         return res;

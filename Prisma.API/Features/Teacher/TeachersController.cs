@@ -12,7 +12,11 @@ using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Students.Queries.GetPaginatedLessonsCatalog;
 using Prisma.Application.Features.Students.Queries.GetPaginatedTeacherLessonsCatalog;
 using Prisma.Application.Features.Teachers.Commands.ActivateTeacherCommand;
+using Prisma.Application.Features.Teachers.Commands.RequestProfilePictureUpload;
 using Prisma.Application.Features.Teachers.Commands.SuspendTeacherCommand;
+using Prisma.Application.Features.Teachers.Commands.UpdateMyProfile;
+using Prisma.Application.Features.Teachers.Profile;
+using Prisma.Application.Features.Teachers.Queries.GetMyProfile;
 using Prisma.Application.Features.Teachers.Queries.GetPublicTeacherProfile;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboard.GetTeacherDashboardData;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboard.GetTeacherDashboardGraph;
@@ -21,10 +25,6 @@ using Prisma.Application.Features.Teachers.Queries.GetTeacherFinancesQuery;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherLessonsQuery;
 using Prisma.Application.Features.Teachers.Queries.GetTeachersQuery;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherStatsQuery;
-using Prisma.Application.Features.Teachers.Commands.RequestProfilePictureUpload;
-using Prisma.Application.Features.Teachers.Commands.UpdateMyProfile;
-using Prisma.Application.Features.Teachers.Profile;
-using Prisma.Application.Features.Teachers.Queries.GetMyProfile;
 
 namespace Prisma.API.Features.Teacher;
 
@@ -127,7 +127,7 @@ public sealed class TeachersController(ISender mediator) : ApiController
     }
 
     [HttpGet("{id:guid}/lessons")]
-    public async Task<Result<PaginatedList<LessonCatalogDto>>> GetLessons(
+    public async Task<Result<PagedList<LessonCatalogDto>>> GetLessons(
         [FromRoute] Guid id,
         [FromQuery] string? keyword,
         [FromQuery] PaginationParams pagination,
@@ -148,6 +148,7 @@ public sealed class TeachersController(ISender mediator) : ApiController
     {
         return await mediator.Send(new GetPublicTeacherProfileQuery(id), cancellationToken);
     }
+
     [HttpGet("me/profile")]
     [ExpectedFailures(ResultStatus.CriticalError, ResultStatus.Unauthorized, ResultStatus.NotFound)]
     [Authorize(Roles = AppRoles.Teacher)]

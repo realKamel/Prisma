@@ -15,7 +15,6 @@ internal sealed class VideoLibraryConfiguration(ISecretCipher cipher)
 
         builder.HasKey(x => x.Id);
 
-        // builder.HasIndex(x => x.ProviderLibraryId).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder
             .HasIndex(x => x.ProviderLibraryId)
             .IsUnique()
@@ -25,12 +24,6 @@ internal sealed class VideoLibraryConfiguration(ISecretCipher cipher)
             .HasMany(x => x.Videos)
             .WithOne(y => y.VideoLibrary)
             .HasForeignKey(x => x.VideoLibraryId);
-
-        // builder
-        //     .HasOne<Teacher>(x => x.Teacher)
-        //     .WithOne(x => x.VideoLibrary)
-        //     .HasForeignKey<VideoLibrary>(x => x.TeacherId);
-        //
 
         builder.HasIndex(x => x.TeacherId).IsUnique().HasFilter("\"IsDeleted\" = false");
 

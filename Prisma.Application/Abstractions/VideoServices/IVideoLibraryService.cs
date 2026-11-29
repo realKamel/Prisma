@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Prisma.Domain.Aggregates.VideoLibraryAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 
 namespace Prisma.Application.Abstractions.VideoServices;

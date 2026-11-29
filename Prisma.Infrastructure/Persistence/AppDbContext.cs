@@ -2,14 +2,15 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Prisma.Application.Abstractions.Encryption;
 using Prisma.Application.Abstractions.Persistence;
 using Prisma.Domain.Common;
 using Prisma.Domain.Entities.UserAggregate;
-using SmartEnum.EFCore;
+using Prisma.Infrastructure.Persistence.Configurations;
 
 namespace Prisma.Infrastructure.Persistence;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ISecretCipher secretCipher)
     : IdentityDbContext<
         User,
         Role,
@@ -35,13 +36,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         // to apply all configuration for class that implements IEntityTypeConfiguration
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
-    }
 
-    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
-    {
-        configurationBuilder.ConfigureSmartEnum();
-
-        base.ConfigureConventions(configurationBuilder);
+        //this is un avoidable because the config needs the services during construction
+        builder.ApplyConfiguration(new VideoLibraryConfiguration(secretCipher));
     }
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

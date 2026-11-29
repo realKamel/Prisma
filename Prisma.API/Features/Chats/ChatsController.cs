@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Prisma.API.Common;
 using Prisma.API.Common.RateLimitConfigurations;
 using Prisma.API.Features.Chats.Requests;
+using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Chats.Commands.CreateDirectConversation;
 using Prisma.Application.Features.Chats.Commands.CreateGroupConversation;
 using Prisma.Application.Features.Chats.Commands.MarkAsRead;
@@ -60,14 +61,11 @@ public sealed class ChatsController(ISender mediator) : ApiController
         CancellationToken cancellationToken
     )
     {
-        return await mediator.Send(
-            new GetConversationQuery(conversationId),
-            cancellationToken
-        );
+        return await mediator.Send(new GetConversationQuery(conversationId), cancellationToken);
     }
 
     [HttpGet("{conversationId:guid}/messages")]
-    public async Task<Result<CursorPagedResult<ChatMessageDto>>> GetMessages(
+    public async Task<Result<CursorPagedList<ChatMessageDto, DateTimeOffset?>>> GetMessages(
         Guid conversationId,
         [FromQuery] DateTimeOffset? before,
         [FromQuery] int pageSize = 30,
@@ -80,16 +78,17 @@ public sealed class ChatsController(ISender mediator) : ApiController
         );
     }
 
+    // this two endpoint are just a fallback for signalR
     [HttpPost("{conversationId:guid}/messages")]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
-    public async Task<Result<Guid>> SendMessage(
+    public async Task<Result<ChatMessageDto>> SendMessage(
         Guid conversationId,
         [FromBody] SendMessageRequest request,
         CancellationToken cancellationToken
     )
     {
         return await mediator.Send(
-            new SendMessageCommand(conversationId, request.Content),
+            new SendMessageCommand(conversationId, request.Content, request.ClientMessageId),
             cancellationToken
         );
     }

@@ -1,7 +1,6 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Repositories;
 
@@ -10,8 +9,9 @@ namespace Prisma.Application.Features.Chats.Commands.MarkAsRead;
 internal sealed class MarkAsReadCommandHandler(
     ICurrentUserService currentUserService,
     IConversationRepository conversationRepository,
-    IUnitOfWork unitOfWork
-) : IRequestHandler<MarkAsReadCommand, Result>
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider
+) : ICommandHandler<MarkAsReadCommand, Result>
 {
     public async Task<Result> Handle(MarkAsReadCommand request, CancellationToken cancellationToken)
     {
@@ -49,7 +49,7 @@ internal sealed class MarkAsReadCommandHandler(
             userId.Value,
             message.Id,
             message.SentAt,
-            DateTimeOffset.UtcNow
+            readAt: timeProvider.GetUtcNow()
         );
 
         if (!readResult.IsSuccess)

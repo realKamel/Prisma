@@ -33,7 +33,7 @@ public sealed partial class MessageSentDomainEventHandler(
             messageSent.SentAt
         );
 
-        await chatHubService.SendMessageAsync(message, cancellationToken);
+        await chatHubService.BroadcastMessageAsync(message, cancellationToken);
 
         var unreadCounts = await conversationRepository.GetUnreadCountsAsync(
             messageSent.ConversationId,

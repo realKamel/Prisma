@@ -1,7 +1,7 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
+using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Chats.Dtos;
 using Prisma.Domain.Repositories;
 
@@ -10,9 +10,13 @@ namespace Prisma.Application.Features.Chats.Queries.GetConversationMessages;
 internal sealed class GetConversationMessagesQueryHandler(
     ICurrentUserService currentUserService,
     IConversationRepository conversationRepository
-) : IRequestHandler<GetConversationMessagesQuery, Result<CursorPagedResult<ChatMessageDto>>>
+)
+    : IQueryHandler<
+        GetConversationMessagesQuery,
+        Result<CursorPagedList<ChatMessageDto, DateTimeOffset?>>
+    >
 {
-    public async Task<Result<CursorPagedResult<ChatMessageDto>>> Handle(
+    public async Task<Result<CursorPagedList<ChatMessageDto, DateTimeOffset?>>> Handle(
         GetConversationMessagesQuery request,
         CancellationToken cancellationToken
     )
@@ -21,7 +25,7 @@ internal sealed class GetConversationMessagesQueryHandler(
 
         if (userId is null)
         {
-            return Result<CursorPagedResult<ChatMessageDto>>.Unauthorized();
+            return Result.Unauthorized();
         }
 
         var isMember = await conversationRepository.IsMemberAsync(
@@ -32,15 +36,13 @@ internal sealed class GetConversationMessagesQueryHandler(
 
         if (!isMember)
         {
-            return Result<CursorPagedResult<ChatMessageDto>>.Forbidden(
-                "You are not a member of this conversation."
-            );
+            return Result.Forbidden("You are not a member of this conversation.");
         }
 
         var page = await conversationRepository.GetMessagesPageAsync(
             request.ConversationId,
             request.Before,
-            request.PageSize + 1,
+            take: request.PageSize + 1,
             cancellationToken
         );
 
@@ -58,8 +60,8 @@ internal sealed class GetConversationMessagesQueryHandler(
 
         var nextCursor = hasMore && items.Count > 0 ? items[^1].SentAt : (DateTimeOffset?)null;
 
-        return Result<CursorPagedResult<ChatMessageDto>>.Success(
-            new CursorPagedResult<ChatMessageDto>(items, nextCursor, hasMore)
+        return Result.Success(
+            new CursorPagedList<ChatMessageDto, DateTimeOffset?>(items, nextCursor)
         );
     }
 }

@@ -27,7 +27,7 @@ public sealed class MessageReadDomainEventHandler(
             messageRead.ReadAt
         );
 
-        await chatHubService.SendReadReceiptAsync(receipt, cancellationToken);
+        await chatHubService.BroadcastReadReceiptAsync(receipt, cancellationToken);
 
         await unreadBadgeStore.RemoveAsync(
             messageRead.UserId,

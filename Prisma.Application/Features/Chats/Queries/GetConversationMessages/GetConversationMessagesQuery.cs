@@ -1,5 +1,6 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
+using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Chats.Dtos;
 
 namespace Prisma.Application.Features.Chats.Queries.GetConversationMessages;
@@ -11,4 +12,4 @@ public sealed record GetConversationMessagesQuery(
     Guid ConversationId,
     DateTimeOffset? Before = null,
     int PageSize = 30
-) : IRequest<Result<CursorPagedResult<ChatMessageDto>>>;
+) : IQuery<Result<CursorPagedList<ChatMessageDto, DateTimeOffset?>>>;

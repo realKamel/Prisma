@@ -1,7 +1,6 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
 
 namespace Prisma.Application.Features.Chats.Commands.MarkAsRead;
 
-public sealed record MarkAsReadCommand(Guid ConversationId, Guid LastMessageId)
-    : IRequest<Result>;
+public sealed record MarkAsReadCommand(Guid ConversationId, Guid LastMessageId) : ICommand<Result>;

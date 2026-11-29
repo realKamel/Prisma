@@ -1,7 +1,7 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
+using Prisma.Application.Features.Chats.Dtos;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Repositories;
 
@@ -11,9 +11,9 @@ internal sealed class SendMessageCommandHandler(
     ICurrentUserService currentUserService,
     IConversationRepository conversationRepository,
     IUnitOfWork unitOfWork
-) : IRequestHandler<SendMessageCommand, Result<Guid>>
+) : ICommandHandler<SendMessageCommand, Result<ChatMessageDto>>
 {
-    public async Task<Result<Guid>> Handle(
+    public async Task<Result<ChatMessageDto>> Handle(
         SendMessageCommand request,
         CancellationToken cancellationToken
     )
@@ -22,7 +22,7 @@ internal sealed class SendMessageCommandHandler(
 
         if (userId is null)
         {
-            return Result<Guid>.Unauthorized();
+            return Result.Unauthorized();
         }
 
         var conversation = await conversationRepository.GetByIdAsync(
@@ -32,24 +32,30 @@ internal sealed class SendMessageCommandHandler(
 
         if (conversation is null)
         {
-            return Result<Guid>.NotFound($"Conversation '{request.ConversationId}' was not found.");
+            return Result.NotFound($"Conversation '{request.ConversationId}' was not found.");
         }
 
-        var messageResult = conversation.AddMessage(userId.Value, request.Content);
+        var messageResult = conversation.AddMessage(
+            userId.Value,
+            request.Content,
+            clientMessageId: request.ClientMessageId
+        );
 
         if (!messageResult.IsSuccess)
         {
-            return Result<Guid>.Invalid(messageResult.ValidationErrors);
+            return Result.Invalid(messageResult.ValidationErrors);
         }
-
-        // The message is a brand-new entity carrying an application-assigned Guid key, while
-        // the conversation's Messages collection is not loaded. Change detection alone would
-        // track it as Modified and emit an UPDATE for a row that does not exist yet
-        // (DbUpdateConcurrencyException), so register it explicitly for insertion.
-        conversationRepository.AddMessage(messageResult.Value);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<Guid>.Success(messageResult.Value.Id);
+        var dto = new ChatMessageDto(
+            Id: messageResult.Value.Id,
+            ConversationId: messageResult.Value.ConversationId,
+            SenderId: messageResult.Value.SenderId,
+            Content: messageResult.Value.Content,
+            SentAt: messageResult.Value.SentAt
+        );
+
+        return Result.Success(dto);
     }
 }

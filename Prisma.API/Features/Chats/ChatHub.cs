@@ -25,11 +25,17 @@ public sealed class ChatHub(
     {
         var userId = GetCurrentUserId();
 
-        await presenceTracker.TrackConnectionAsync(
+        var becameOnline = await presenceTracker.TrackConnectionAsync(
             userId,
             Context.ConnectionId,
             Context.ConnectionAborted
         );
+
+        if (!becameOnline)
+        {
+            await base.OnConnectedAsync();
+            return;
+        }
 
         var pendingBadges = await unreadBadgeStore.GetAsync(userId, Context.ConnectionAborted);
 
@@ -50,20 +56,22 @@ public sealed class ChatHub(
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        if (TryGetCurrentUserId(out var userId))
+        if (!TryGetCurrentUserId(out var userId))
         {
-            var wentOffline = await presenceTracker.DisconnectConnectionAsync(
-                userId,
-                Context.ConnectionId
-            );
-
-            if (wentOffline)
-            {
-                await chatHubService.BroadcastPresenceAsync(userId, false);
-            }
+            await base.OnDisconnectedAsync(exception);
         }
 
-        await base.OnDisconnectedAsync(exception);
+        var wentOffline = await presenceTracker.DisconnectConnectionAsync(
+            userId,
+            Context.ConnectionId
+        );
+
+        if (!wentOffline)
+        {
+            return;
+        }
+
+        await chatHubService.BroadcastPresenceAsync(userId, false);
     }
 
     public async Task JoinConversation(Guid conversationId)
@@ -73,9 +81,9 @@ public sealed class ChatHub(
         await EnsureMembershipAsync(conversationId, userId);
 
         await Groups.AddToGroupAsync(
-            Context.ConnectionId,
-            ChatGroups.Conversation(conversationId),
-            Context.ConnectionAborted
+            connectionId: Context.ConnectionId,
+            groupName: ChatGroups.Conversation(conversationId),
+            cancellationToken: Context.ConnectionAborted
         );
     }
 
@@ -86,27 +94,33 @@ public sealed class ChatHub(
         await EnsureMembershipAsync(conversationId, userId);
 
         await Groups.RemoveFromGroupAsync(
-            Context.ConnectionId,
-            ChatGroups.Conversation(conversationId),
-            Context.ConnectionAborted
+            connectionId: Context.ConnectionId,
+            groupName: ChatGroups.Conversation(conversationId),
+            cancellationToken: Context.ConnectionAborted
         );
     }
 
-    public async Task SendMessage(Guid conversationId, string content)
+    public async Task<ChatMessageDto> SendMessage(
+        Guid conversationId,
+        string content,
+        Guid clientMessageId
+    )
     {
         var userId = GetCurrentUserId();
 
         await EnsureMembershipAsync(conversationId, userId);
 
         var result = await mediator.Send(
-            new SendMessageCommand(conversationId, content),
-            Context.ConnectionAborted
+            request: new SendMessageCommand(conversationId, content, clientMessageId),
+            cancellationToken: Context.ConnectionAborted
         );
 
         if (!result.IsSuccess)
         {
             throw new HubException(BuildErrorMessage(result));
         }
+
+        return result.Value;
     }
 
     public async Task MarkAsRead(Guid conversationId, Guid lastMessageId)
@@ -134,9 +148,7 @@ public sealed class ChatHub(
 
         await Clients
             .OthersInGroup(ChatGroups.Conversation(conversationId))
-            .UserTyping(
-                new TypingIndicatorDto(conversationId, userId, isTyping, DateTimeOffset.UtcNow)
-            );
+            .UserTyping(indicator: new TypingIndicatorDto(conversationId, userId, isTyping));
     }
 
     private async Task EnsureMembershipAsync(Guid conversationId, Guid userId)
@@ -176,6 +188,8 @@ public sealed class ChatHub(
             ? result.Errors
             : result.ValidationErrors.Select(error => error.ErrorMessage);
 
-        return errors.Any() ? string.Join(" ", errors) : "The chat operation failed.";
+        var enumerable = errors.ToArray();
+
+        return enumerable.Length != 0 ? string.Join(" ", enumerable) : "The chat operation failed.";
     }
 }

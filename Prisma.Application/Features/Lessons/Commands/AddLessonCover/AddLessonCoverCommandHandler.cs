@@ -89,7 +89,8 @@ public sealed partial class AddLessonCoverCommandHandler(
         }
 
         request.Content.Seek(0, SeekOrigin.Begin);
-        request.Content.Position = 0;
+        // request.Content.Position = 0;
+
         try
         {
             await storageService.UploadFileAsync(

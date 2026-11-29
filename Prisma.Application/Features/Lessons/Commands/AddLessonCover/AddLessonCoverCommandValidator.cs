@@ -4,7 +4,7 @@ namespace Prisma.Application.Features.Lessons.Commands.AddLessonCover;
 
 public sealed class AddLessonCoverCommandValidator : AbstractValidator<AddLessonCoverCommand>
 {
-    private const long MaxFileSize = 10 * 1024 * 1024;
+    private const long MaxFileSize = 10 * 1024 * 1024; // 10mb;
 
     private static readonly string[] AllowedContentTypes =
     [

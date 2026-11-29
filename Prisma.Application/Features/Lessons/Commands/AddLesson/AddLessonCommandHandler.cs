@@ -1,11 +1,8 @@
 using Ardalis.Result;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Messaging;
-using Prisma.Application.Common.Constants;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
-using Prisma.Domain.Specifications.Assistants;
 using Prisma.Domain.Specifications.Lessons;
 
 namespace Prisma.Application.Features.Lessons.Commands.AddLesson;

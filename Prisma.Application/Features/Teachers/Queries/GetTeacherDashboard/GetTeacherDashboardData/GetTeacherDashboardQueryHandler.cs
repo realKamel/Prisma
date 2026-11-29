@@ -241,7 +241,8 @@ internal class QuizzesToGradeSpecification : Specification<QuizAttempt>
     public QuizzesToGradeSpecification(Guid? teacherId)
     {
         Query.Where(qa =>
-            qa.Status == QuizAttemptStatus.Submitted && qa.Quiz.TeacherId == teacherId
+            qa.Status == QuizAttemptStatus.Submitted && 
+            (qa.Quiz.TeacherId == teacherId || qa.Quiz.Lesson.TeacherId == teacherId)
         );
     }
 }

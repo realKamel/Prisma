@@ -78,9 +78,6 @@ public class AuthController(IMediator mediator, IWebHostEnvironment environment)
 
         if (!result.IsSuccess)
         {
-            // Map the Result<LoginResponse> to Result<LoginCredentials>
-            // The lambda (_ => ...) is IGNORED because IsSuccess is false.
-            // This aligns the generic types so ToActionResult() works.
             var mappedError = result.Map();
 
             return mappedError.ToActionResult(this);
@@ -126,6 +123,7 @@ public class AuthController(IMediator mediator, IWebHostEnvironment environment)
 
         return result;
     }
+
     [HttpPost("change-password")]
     [Authorize]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
@@ -137,6 +135,7 @@ public class AuthController(IMediator mediator, IWebHostEnvironment environment)
     {
         return await mediator.Send(command, ct);
     }
+
     [HttpPost("email-verify")]
     public async Task<Result> EmailVerify([FromBody] EmailVerificationRequestCommand command)
     {

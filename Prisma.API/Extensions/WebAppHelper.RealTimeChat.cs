@@ -6,7 +6,7 @@ namespace Prisma.API.Extensions;
 
 public static partial class WebAppHelper
 {
-    internal static void AddChatRealTimeServices(this IServiceCollection services)
+    internal static void AddRealTimeServices(this IServiceCollection services)
     {
         // Binds the infrastructure bridge to the concrete presentation-layer hub.
         services.AddScoped<IChatHubService, ChatHubService<ChatHub>>();

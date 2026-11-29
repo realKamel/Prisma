@@ -75,6 +75,35 @@ public static partial class WebAppHelper
 
         services.AddApiVersioningConfiguration();
 
+        services.AddCors(options =>
+        {
+            options.AddPolicy(
+                "TusLocal",
+                policy =>
+                {
+                    policy
+                        .WithOrigins("http://localhost:4200")
+                        .AllowAnyMethod()
+                        .AllowAnyHeader()
+                        .AllowCredentials()
+                        .WithExposedHeaders(
+                            "Location",
+                            "Tus-Resumable",
+                            "Tus-Version",
+                            "Tus-Extension",
+                            "Tus-Max-Size",
+                            "Upload-Offset",
+                            "Upload-Length",
+                            "Upload-Metadata",
+                            "Upload-Defer-Length",
+                            "Upload-Concat",
+                            "Upload-Expires",
+                            "Retry-After"
+                        );
+                }
+            );
+        });
+
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
         //Application Services
@@ -83,8 +112,8 @@ public static partial class WebAppHelper
         //Infrastructure Services
         services.AddInfrastructureServices(configuration, hostEnvironment);
 
-        // Presentation-layer bindings for real-time chat
-        services.AddChatRealTimeServices();
+        // Presentation-layer bindings for real-time
+        services.AddRealTimeServices();
 
         services.AddJwtAuthentication(configuration, hostEnvironment);
         services.AddOutputCacheServices(configuration);

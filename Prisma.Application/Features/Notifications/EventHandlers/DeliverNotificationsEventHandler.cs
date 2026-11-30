@@ -34,9 +34,11 @@ public static class DeliverNotificationsEventHandler
     {
         return new NotificationDto(
             notification.Id,
+            notification.Type,
             notification.Title,
             notification.Message,
-            notification.CreatedAt
+            notification.CreatedAt,
+            notification.ReadAt
         );
     }
 }

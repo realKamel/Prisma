@@ -6,7 +6,6 @@ using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Notifications.DTOs;
 using Prisma.Domain.Aggregates.NotificationAggregate;
-using Prisma.Domain.Entities.UserAggregate;
 
 namespace Prisma.Application.Features.Notifications.Queries.GetUserNotifications;
 
@@ -42,12 +41,7 @@ internal sealed class GetUserNotificationsQueryHandler(
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
             .Take(request.PageSize + 1)
-            .Select(x => new NotificationDto(
-                Id: x.Id,
-                Title: x.Title,
-                Message: x.Message,
-                CreatedAt: x.CreatedAt
-            ))
+            .Select(x => x.ToNotificationDto())
             .ToListAsync(cancellationToken);
 
         var hasMore = items.Count > request.PageSize;

@@ -17,6 +17,8 @@ public sealed partial class ProcessBunnyWebhookCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         var occurredAt = request.Timestamp;
 
         if (occurredAt == default)

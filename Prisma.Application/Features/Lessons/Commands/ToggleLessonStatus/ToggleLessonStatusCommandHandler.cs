@@ -38,10 +38,11 @@ public class ToggleLessonStatusCommandHandler(
         {
             lesson.PublishLesson();
         }
-        else
-        {
-            lesson.HideLesson();
-        }
+        //TODO:we can use this
+        // else
+        // {
+        //     lesson.HideLesson();
+        // }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

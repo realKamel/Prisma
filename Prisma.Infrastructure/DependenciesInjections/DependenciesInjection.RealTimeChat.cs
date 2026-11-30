@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +28,17 @@ public static partial class DependenciesInjection
             nameof(connectionStrings.Valkey)
         );
 
-        services.AddSignalR().AddStackExchangeRedis(connectionStrings.Valkey);
+        services
+            .AddSignalR()
+            .AddStackExchangeRedis(connectionStrings.Valkey)
+            .AddJsonProtocol(options =>
+            {
+                // Mirror the MVC JSON options so a DTO looks the same over REST and over a
+                // hub: enums travel as camelCase strings instead of protocol ordinals.
+                options.PayloadSerializerOptions.Converters.Add(
+                    new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)
+                );
+            });
 
         services.AddSingleton<IUserIdProvider, AppUserIdProvider>();
         services.AddSingleton<IChatPresenceTracker, RedisChatPresenceTracker>();

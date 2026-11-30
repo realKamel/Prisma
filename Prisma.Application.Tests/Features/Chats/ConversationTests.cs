@@ -92,6 +92,23 @@ public class ConversationTests
     }
 
     [Fact]
+    public void AddMessage_WithSameClientMessageId_ReturnsStoredMessageInsteadOfDuplicate()
+    {
+        var conversation = Conversation.CreateDirect(User1, User2).Value;
+        var clientMessageId = Guid.NewGuid();
+
+        var first = conversation.AddMessage(User1, "hello", clientMessageId: clientMessageId).Value;
+        conversation.ClearDomainEvents();
+
+        var retry = conversation.AddMessage(User1, "hello", clientMessageId: clientMessageId);
+
+        retry.IsSuccess.Should().BeTrue();
+        retry.Value.Id.Should().Be(first.Id);
+        conversation.Messages.Should().ContainSingle();
+        conversation.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
     public void AddMessage_ByNonMember_ReturnsInvalidAndDoesNotRaiseEvent()
     {
         var conversation = Conversation.CreateDirect(User1, User2).Value;

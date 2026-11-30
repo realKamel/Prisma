@@ -7,11 +7,17 @@ using Prisma.API.Common;
 using Prisma.API.Common.RateLimitConfigurations;
 using Prisma.API.Features.Lessons.RequestsAndResponses;
 using Prisma.API.Filters;
+using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Lessons.Commands.AddLesson;
+using Prisma.Application.Features.Lessons.Commands.AddLessonCover;
+using Prisma.Application.Features.Lessons.Commands.AddLessonMaterial;
+using Prisma.Application.Features.Lessons.Commands.AttachLessonAssignment;
+using Prisma.Application.Features.Lessons.Commands.ConfirmMaterialUploaded;
 using Prisma.Application.Features.Lessons.Commands.CreateLessonDetailsCommand;
 using Prisma.Application.Features.Lessons.Commands.CreateLessonSection;
+using Prisma.Application.Features.Lessons.Commands.DeattachLessonAssignment;
 using Prisma.Application.Features.Lessons.Commands.DeleteLessonCommand;
-using Prisma.Application.Features.Lessons.Commands.DeleteLessonMaterialCommand;
+using Prisma.Application.Features.Lessons.Commands.DeleteLessonMaterial;
 using Prisma.Application.Features.Lessons.Commands.RenewSectionUploadLink;
 using Prisma.Application.Features.Lessons.Commands.ToggleLessonStatus;
 using Prisma.Application.Features.Lessons.Commands.UpdateLessonCommand;
@@ -20,7 +26,7 @@ using Prisma.Application.Features.Lessons.Queries.GetLessonDetails;
 using Prisma.Application.Features.Lessons.Queries.GetLessonEditorDetails;
 using Prisma.Application.Features.Lessons.Queries.GetLessonExpired;
 using Prisma.Application.Features.Lessons.Queries.GetLessonFormOptions;
-using Prisma.Application.Features.Lessons.Queries.GetLessonMaterialQuery;
+using Prisma.Application.Features.Lessons.Queries.GetLessonMaterial;
 using Prisma.Application.Features.Lessons.Queries.GetLessonPlayer;
 using Prisma.Application.Features.Lessons.Queries.GetLessonStatus;
 
@@ -62,8 +68,7 @@ public sealed class LessonsController(IMediator mediator) : ApiController
         CancellationToken cancellationToken
     )
     {
-        var query = new GetLessonFormOptionsQuery();
-        return await mediator.Send(query, cancellationToken);
+        return await mediator.Send(new GetLessonFormOptionsQuery(), cancellationToken);
     }
 
     // [HttpGet("options/v2")]
@@ -135,7 +140,7 @@ public sealed class LessonsController(IMediator mediator) : ApiController
     [HttpPost("v2")]
     [Idempotent]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
-    public async Task<Result<AddLessonResponse>> AddLesson2(
+    public async Task<Result<AddLessonResponse>> AddLesson(
         [FromBody] AddLessonCommand command,
         CancellationToken cancellationToken
     )
@@ -244,9 +249,7 @@ public sealed class LessonsController(IMediator mediator) : ApiController
         CancellationToken cancellationToken
     )
     {
-        var result = await mediator.Send(new ToggleLessonStatusCommand(id), cancellationToken);
-
-        return result;
+        return await mediator.Send(new ToggleLessonStatusCommand(id), cancellationToken);
     }
 
     [HttpPost("{id:int}/materials")]
@@ -262,26 +265,62 @@ public sealed class LessonsController(IMediator mediator) : ApiController
         return await mediator.Send(command, cancellationToken);
     }
 
-    [HttpPost("{id:guid}/materials2")]
+    [HttpPost("{id:guid}/materials")]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
-    public async Task<Result<string>> UploadMaterials2(
+    public async Task<Result<AddLessonMaterialCommandResponse>> UploadMaterials2(
         [FromRoute] Guid id,
-        [FromForm] UploadLessonMaterialsRequest request,
+        [FromForm] AddLessonMaterialRequest request,
         CancellationToken cancellationToken
     )
     {
         return await mediator.Send(
-            new UploadLessonMaterialsCommand2(
+            new AddLessonMaterialCommand(id, request.FileName, request.ContentType, request.Size),
+            cancellationToken
+        );
+    }
+
+    [HttpPut("{id:guid}/cover")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(11 * 1024 * 1024)] // our max is 10mb at application level
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<Result<AddLessonMaterialCommandResponse>> SetLessonCover(
+        [FromRoute] Guid id,
+        [FromForm] IFormFile content,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var stream = content.OpenReadStream();
+
+        return await mediator.Send(
+            new AddLessonCoverCommand(
                 id,
-                request.FileName,
-                request.ContentType,
-                request.Size
+                new FileMetadataDto(content.FileName, content.ContentType, content.Length),
+                stream
             ),
             cancellationToken
         );
     }
 
-    [HttpDelete("{id:int}/materials/{materialId:int}")]
+    // [HttpDelete("{id:int}/materials/{materialId:int}")]
+    // [ExpectedFailures(
+    //     ResultStatus.CriticalError,
+    //     ResultStatus.Error,
+    //     ResultStatus.Unauthorized,
+    //     ResultStatus.Invalid,
+    //     ResultStatus.Unauthorized
+    // )]
+    // [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    // public async Task<Result> DeleteMaterial(
+    //     [FromRoute] int id,
+    //     [FromRoute] int materialId,
+    //     CancellationToken cancellationToken
+    // )
+    // {
+    //     var command = new DeleteLessonMaterialCommand(id, materialId);
+    //     return await mediator.Send(command, cancellationToken);
+    // }
+
+    [HttpDelete("{id:guid}/materials/{materialId:int}")]
     [ExpectedFailures(
         ResultStatus.CriticalError,
         ResultStatus.Error,
@@ -291,13 +330,36 @@ public sealed class LessonsController(IMediator mediator) : ApiController
     )]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
     public async Task<Result> DeleteMaterial(
-        [FromRoute] int id,
+        [FromRoute] Guid id,
         [FromRoute] int materialId,
         CancellationToken cancellationToken
     )
     {
-        var command = new DeleteLessonMaterialCommand(id, materialId);
-        return await mediator.Send(command, cancellationToken);
+        return await mediator.Send(
+            new DeleteLessonMaterialCommand(id, materialId),
+            cancellationToken
+        );
+    }
+
+    [HttpPatch("{id:guid}/materials/{materialId:int}/confirm-uploaded")]
+    [ExpectedFailures(
+        ResultStatus.CriticalError,
+        ResultStatus.Error,
+        ResultStatus.Unauthorized,
+        ResultStatus.Invalid,
+        ResultStatus.Unauthorized
+    )]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<Result> ConfirmUploaded(
+        [FromRoute] Guid id,
+        [FromRoute] int materialId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(
+            new ConfirmMaterialUploadedCommand(id, materialId),
+            cancellationToken
+        );
     }
 
     [HttpGet("{id:int}/materials")]
@@ -316,5 +378,51 @@ public sealed class LessonsController(IMediator mediator) : ApiController
         var query = new GetLessonMaterialQuery(id);
         var result = await mediator.Send(query, cancellationToken);
         return result;
+    }
+
+    [HttpPut("{lessonId:guid}/assignment")]
+    [ExpectedFailures(
+        ResultStatus.CriticalError,
+        ResultStatus.Error,
+        ResultStatus.Unauthorized,
+        ResultStatus.Invalid,
+        ResultStatus.Unauthorized
+    )]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<Result<AttachLessonAssignmentResponse>> AttachLessonAssignment(
+        [FromRoute] Guid lessonId,
+        AttachLessonAssignmentRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(
+            new AttachLessonAssignmentCommand(
+                lessonId,
+                request.TotalMarks,
+                request.AssignmentDueDate,
+                request.File
+            ),
+            cancellationToken
+        );
+    }
+
+    [HttpDelete("{lessonId:guid}/assignment")]
+    [ExpectedFailures(
+        ResultStatus.CriticalError,
+        ResultStatus.Error,
+        ResultStatus.Unauthorized,
+        ResultStatus.Invalid,
+        ResultStatus.Unauthorized
+    )]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<Result> DeattachLessonAssignment(
+        [FromRoute] Guid lessonId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(
+            new DeattachLessonAssignmentCommand(lessonId),
+            cancellationToken
+        );
     }
 }

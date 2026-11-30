@@ -1,22 +1,22 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Admins;
 
-namespace Prisma.Application.Features.ActivityLogs.Queries.GetAdminStatsQuery;
+namespace Prisma.Application.Features.ActivityLogs.Queries.GetAdminStats;
 
-internal sealed class GetAdminStatsQueryHandler(IUnitOfWork _unitOfWork)
-    : IRequestHandler<GetAdminStatsQuery, Result<AdminStatsResponseDto>>
+internal sealed class GetAdminStatsQueryHandler(IUnitOfWork unitOfWork)
+    : IQueryHandler<GetAdminStatsQuery, Result<AdminStatsResponseDto>>
 {
     public async Task<Result<AdminStatsResponseDto>> Handle(
         GetAdminStatsQuery request,
         CancellationToken cancellationToken
     )
     {
-        var studentRepo = _unitOfWork.GetOrCreateRepository<Student, Guid>();
-        var paymentRepo = _unitOfWork.GetOrCreateRepository<Payment, int>();
+        var studentRepo = unitOfWork.GetOrCreateRepository<Student, Guid>();
+        var paymentRepo = unitOfWork.GetOrCreateRepository<Payment, int>();
 
         var now = DateTimeOffset.UtcNow;
         var startOfThisMonth = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, now.Offset);

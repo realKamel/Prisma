@@ -4,11 +4,11 @@ using Microsoft.AspNetCore.Mvc;
 using Prisma.API.Common;
 using Prisma.Application.Features.ActivityLogs.Queries.GetActivityLogsQuery;
 using Prisma.Application.Features.ActivityLogs.Queries.GetAdminActivitiesQuery;
-using Prisma.Application.Features.ActivityLogs.Queries.GetAdminStatsQuery;
+using Prisma.Application.Features.ActivityLogs.Queries.GetAdminStats;
 
 namespace Prisma.API.Features.Admins;
 
-public sealed class AdminController(IMediator mediator) : ApiController
+public sealed class AdminController(ISender mediator) : ApiController
 {
     [HttpGet("activity-logs")]
     public async Task<Result<ActivityLogResponseDto>> GetActivityLogs(

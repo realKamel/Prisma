@@ -1,27 +1,21 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Teachers;
 
-namespace Prisma.Application.Features.Teachers.Commands.SuspendTeacherCommand;
+namespace Prisma.Application.Features.Teachers.Commands.SuspendTeacher;
 
-public class SuspendTeacherCommandHandler : IRequestHandler<SuspendTeacherCommand, Result<bool>>
+internal sealed class SuspendTeacherCommandHandler(IUnitOfWork unitOfWork)
+    : ICommandHandler<SuspendTeacherCommand, Result<bool>>
 {
-    private readonly IUnitOfWork _unitOfWork;
-
-    public SuspendTeacherCommandHandler(IUnitOfWork unitOfWork)
-    {
-        _unitOfWork = unitOfWork;
-    }
-
     public async Task<Result<bool>> Handle(
         SuspendTeacherCommand request,
         CancellationToken cancellationToken
     )
     {
-        var teacherRepo = _unitOfWork.GetOrCreateRepository<Teacher, Guid>();
+        var teacherRepo = unitOfWork.GetOrCreateRepository<Teacher, Guid>();
         var spec = new TeacherByIdSpecification(request.TeacherId);
 
         var teacher = await teacherRepo.FirstOrDefaultAsync(spec, cancellationToken);
@@ -34,7 +28,7 @@ public class SuspendTeacherCommandHandler : IRequestHandler<SuspendTeacherComman
         teacher.Status = TeacherStatus.Suspended;
         teacher.SuspensionReason = request.Reason;
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success(true);
     }
 }

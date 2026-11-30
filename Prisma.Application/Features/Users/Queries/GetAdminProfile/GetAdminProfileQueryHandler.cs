@@ -1,9 +1,8 @@
 using Ardalis.Result;
 using MediatR;
 using Prisma.Application.Features.ActivityLogs.Queries.GetAdminActivitiesQuery;
-using Prisma.Application.Features.ActivityLogs.Queries.GetAdminStatsQuery;
+using Prisma.Application.Features.ActivityLogs.Queries.GetAdminStats;
 using Prisma.Application.Features.Users.Dtos;
-using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Admins;
 

@@ -1,8 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Text;
-using MediatR;
 using Ardalis.Result;
+using Prisma.Application.Abstractions.Messaging;
 
 namespace Prisma.Application.Features.Students.Commands.UpdateStudentProfileCommand;
 
@@ -12,6 +9,6 @@ public record UpdateStudentProfileCommand(
     string thirdName,
     string LastName,
     string Mobile,
-    int Grade, 
+    int Grade,
     string ParentMobile
-) : IRequest<Result<bool>>;
+) : ICommand<Result<bool>>;

@@ -1,30 +1,26 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Threading;
-using System.Threading.Tasks;
 using Ardalis.Result;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
-using Prisma.Application.Features.Lessons.Queries.GetLessonMaterialQuery;
+using Prisma.Application.Features.Lessons.Queries.GetLessonMaterial;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
-using Xunit;
 
 namespace Prisma.Application.Tests.Features.Lessons.Queries;
 
 public class GetLessonMaterialQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<
         IRepository<Lesson, int>
     >();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
 

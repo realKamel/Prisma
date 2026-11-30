@@ -1,11 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Text;
 using Ardalis.Specification;
 using FluentAssertions;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Assignments.Queries.GetAssignmentSubmissionsList;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
@@ -17,18 +13,22 @@ namespace Prisma.Application.Tests.Features.Assignments.Queries.GetAssignmentSub
 public class GetAssignmentSubmissionsListQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
 
     private readonly IRepository<Assignment, int> _assignmentRepository = Substitute.For<
         IRepository<Assignment, int>
     >();
+
     private readonly IRepository<Enrollment, int> _enrollmentRepository = Substitute.For<
         IRepository<Enrollment, int>
     >();
+
     private readonly IRepository<AssignmentSubmission, int> _submissionRepository = Substitute.For<
         IRepository<AssignmentSubmission, int>
     >();
+
     private readonly IRepository<User, Guid> _userRepository = Substitute.For<
         IRepository<User, Guid>
     >();
@@ -45,7 +45,6 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         _unitOfWork.GetOrCreateRepository<User, Guid>().Returns(_userRepository);
 
         _currentUserService.UserId.Returns(Guid.NewGuid());
-
         _handler = new GetAssignmentSubmissionsListQueryHandler(_unitOfWork, _currentUserService);
     }
 

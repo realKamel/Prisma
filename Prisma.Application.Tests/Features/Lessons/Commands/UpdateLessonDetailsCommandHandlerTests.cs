@@ -18,15 +18,20 @@ namespace Prisma.Application.Tests.Features.Lessons.Commands;
 public class UpdateLessonDetailsCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
+
     private readonly UserManager<User> _userManager;
     private readonly IStorageService _storageService = Substitute.For<IStorageService>();
+
     private readonly IVideoStorageService _videoStorageService =
         Substitute.For<IVideoStorageService>();
+
     private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<
         IRepository<Lesson, int>
     >();
+
     private readonly UpdateLessonDetailsCommandHandler _sut;
     private static readonly int[] expectation = new[] { 2, 3 };
 

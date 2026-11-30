@@ -18,9 +18,11 @@ public class SubmitAssignmentCommandHandlerTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IStorageService _storage = Substitute.For<IStorageService>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
+
     private readonly IRepository<Assignment, int> _assignmentRepo = Substitute.For<
         IRepository<Assignment, int>
     >();
+
     private readonly SubmitAssignmentCommandHandler _sut;
 
     public SubmitAssignmentCommandHandlerTests()

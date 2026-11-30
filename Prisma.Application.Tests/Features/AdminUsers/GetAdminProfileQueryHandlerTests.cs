@@ -3,7 +3,7 @@ using FluentAssertions;
 using MediatR;
 using NSubstitute;
 using Prisma.Application.Features.ActivityLogs.Queries.GetAdminActivitiesQuery;
-using Prisma.Application.Features.ActivityLogs.Queries.GetAdminStatsQuery;
+using Prisma.Application.Features.ActivityLogs.Queries.GetAdminStats;
 using Prisma.Application.Features.Users.Queries.GetAdminProfile;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;

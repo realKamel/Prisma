@@ -1,49 +1,31 @@
-using System.Threading;
-using System.Threading.Tasks;
 using Ardalis.Result;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Students.Commands.UpdateStudentProfileCommand;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
-using Xunit;
 
 namespace Prisma.Application.Tests.Features.Students.Commands;
 
 public class UpdateStudentProfileCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly IRepository<Student, Guid> _studentRepo = Substitute.For<
         IRepository<Student, Guid>
     >();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
-
-    private readonly UserManager<User> _userManager = Substitute.For<UserManager<User>>(
-        Substitute.For<IUserStore<User>>(),
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null
-    );
 
     private readonly UpdateStudentProfileCommandHandler _sut;
 
     public UpdateStudentProfileCommandHandlerTests()
     {
         _unitOfWork.GetOrCreateRepository<Student, Guid>().Returns(_studentRepo);
-        _sut = new UpdateStudentProfileCommandHandler(
-            _unitOfWork,
-            _currentUserService,
-            _userManager
-        );
+        _sut = new UpdateStudentProfileCommandHandler(_unitOfWork, _currentUserService);
     }
 
     [Fact]

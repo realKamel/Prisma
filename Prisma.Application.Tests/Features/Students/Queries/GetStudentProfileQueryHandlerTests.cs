@@ -1,28 +1,25 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
 using Ardalis.Result;
-using Ardalis.Specification;
 using FluentAssertions;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Features.Students.Queries.GetStudentProfileQuery;
+using Prisma.Application.Features.Students.Queries.GetStudentProfile;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Students;
-using Xunit;
 
 namespace Prisma.Application.Tests.Features.Students.Queries;
 
 public class GetStudentProfileQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly IRepository<Student, Guid> _studentRepo = Substitute.For<
         IRepository<Student, Guid>
     >();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
+
     private readonly GetStudentProfileQueryHandler _sut;
 
     public GetStudentProfileQueryHandlerTests()

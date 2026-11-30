@@ -21,6 +21,7 @@ public class RedeemCodeCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
+
     private readonly IRepository<Student, Guid> _studentRepo = Substitute.For<
         IRepository<Student, Guid>
     >();

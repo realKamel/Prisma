@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using MediatR;
 using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Common.Constants;
 using Prisma.Application.Features.Assignments.Dtos;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
@@ -14,8 +15,7 @@ namespace Prisma.Application.Features.Assignments.Queries.GetAssignmentSubmissio
 
 public sealed class GetAssignmentSubmissionsListQueryHandler(
     IUnitOfWork unitOfWork,
-    ICurrentUserService currentUser,
-    IIdentityService identityService
+    ICurrentUserService currentUser
 ) : IRequestHandler<GetAssignmentSubmissionsListQuery, Result<AssignmentSubmissionsResponseDto>>
 {
     // Grace period for grading lock — if grading started more than 30 min ago, consider it abandoned
@@ -23,23 +23,17 @@ public sealed class GetAssignmentSubmissionsListQueryHandler(
 
     public async Task<Result<AssignmentSubmissionsResponseDto>> Handle(
         GetAssignmentSubmissionsListQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var userId = currentUser.UserId;
-        if (userId is null)
-            return Result.Unauthorized("User is not authenticated.");
 
-        var user = await identityService.FindByIdAsync(userId.Value, ct);
-        if (user is null)
-            return Result.NotFound("User not found.");
-
-        if (user is Assistant assistant)
+        if (!currentUser.IsAuthenticated)
         {
-            if (assistant.TeacherId is null)
-                return Result.Unauthorized("Assistant is not associated with a teacher.");
-            userId = assistant.TeacherId;
+            return Result.Unauthorized("User is not authenticated.");
         }
+
+        userId = currentUser.WorkspaceId;
 
         var assignmentRepo = unitOfWork.GetOrCreateRepository<Assignment, int>();
         var enrollmentRepo = unitOfWork.GetOrCreateRepository<Enrollment, int>();
@@ -48,7 +42,7 @@ public sealed class GetAssignmentSubmissionsListQueryHandler(
         // 1. Fetch all assignments (filtered by lesson if provided)
         var assignments = await assignmentRepo.ListAsync(
             new AssignmentsWithLessonSpecification(userId.Value),
-            ct
+            cancellationToken
         );
 
         if (request.LessonId.HasValue)
@@ -63,13 +57,13 @@ public sealed class GetAssignmentSubmissionsListQueryHandler(
         // 2. Single query for all enrollments across all relevant lessons
         var enrollments = await enrollmentRepo.ListAsync(
             new EnrollmentsByLessonIdsSpecification(lessonIds),
-            ct
+            cancellationToken
         );
 
         // 3. Single query for all submissions across all relevant assignments
         var submissions = await submissionRepo.ListAsync(
             new SubmissionsByAssignmentIdsSpecification(assignmentIds),
-            ct
+            cancellationToken
         );
 
         // Collect all GradingByUserIds that are not null
@@ -82,7 +76,10 @@ public sealed class GetAssignmentSubmissionsListQueryHandler(
         // Fetch their names in one query
         var userRepo = unitOfWork.GetOrCreateRepository<User, Guid>();
         var gradingUsers = gradingUserIds.Any()
-            ? await userRepo.ListAsync(new UsersByIdsSpecification(gradingUserIds), ct)
+            ? await userRepo.ListAsync(
+                new UsersByIdsSpecification(gradingUserIds),
+                cancellationToken
+            )
             : new List<User>();
 
         var gradingUserNamesById = gradingUsers.ToDictionary(

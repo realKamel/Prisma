@@ -1,6 +1,6 @@
 using FluentAssertions;
 using NSubstitute;
-using Prisma.Application.Features.ActivityLogs.Queries.GetAdminStatsQuery;
+using Prisma.Application.Features.ActivityLogs.Queries.GetAdminStats;
 using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
@@ -12,12 +12,15 @@ namespace Prisma.Application.Tests.Features.Admins.Queries;
 public class GetAdminStatsQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly IRepository<Student, Guid> _studentRepo = Substitute.For<
         IRepository<Student, Guid>
     >();
+
     private readonly IRepository<Payment, int> _paymentRepo = Substitute.For<
         IRepository<Payment, int>
     >();
+
     private readonly GetAdminStatsQueryHandler _sut;
 
     public GetAdminStatsQueryHandlerTests()

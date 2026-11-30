@@ -4,9 +4,8 @@ using Microsoft.AspNetCore.Identity;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.ObjectStorage;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
-using Prisma.Application.Features.Lessons.Commands.DeleteLessonMaterialCommand;
+using Prisma.Application.Features.Lessons.Commands.DeleteLessonMaterial;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
@@ -18,13 +17,17 @@ namespace Prisma.Application.Tests.Features.Lessons.Commands;
 public class DeleteLessonMaterialCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
+
     private readonly UserManager<User> _userManager;
     private readonly IStorageService _storageService = Substitute.For<IStorageService>();
+
     private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<
         IRepository<Lesson, int>
     >();
+
     private readonly DeleteLessonMaterialCommandHandler _sut;
 
     public DeleteLessonMaterialCommandHandlerTests()
@@ -44,12 +47,7 @@ public class DeleteLessonMaterialCommandHandlerTests
 
         _storageService.DefaultBucketName.Returns("prisma");
         _unitOfWork.GetOrCreateRepository<Lesson, int>().Returns(_lessonRepo);
-        _sut = new DeleteLessonMaterialCommandHandler(
-            _unitOfWork,
-            _currentUserService,
-            _userManager,
-            _storageService
-        );
+        _sut = new DeleteLessonMaterialCommandHandler(_unitOfWork, _currentUserService);
     }
 
     [Fact]
@@ -57,7 +55,8 @@ public class DeleteLessonMaterialCommandHandlerTests
     {
         // Arrange
         _currentUserService.UserId.Returns((Guid?)null);
-        var command = new DeleteLessonMaterialCommand(1, 10);
+        var guid = Guid.CreateVersion7();
+        var command = new DeleteLessonMaterialCommand(guid, 10);
 
         // Act
         var result = await _sut.Handle(command, CancellationToken.None);
@@ -86,7 +85,7 @@ public class DeleteLessonMaterialCommandHandlerTests
             )
             .Returns((Lesson?)null);
 
-        var command = new DeleteLessonMaterialCommand(1, 10);
+        var command = new DeleteLessonMaterialCommand(userId, 10);
 
         // Act
         var result = await _sut.Handle(command, CancellationToken.None);
@@ -120,7 +119,7 @@ public class DeleteLessonMaterialCommandHandlerTests
             )
             .Returns(lesson);
 
-        var command = new DeleteLessonMaterialCommand(1, 10);
+        var command = new DeleteLessonMaterialCommand(userId, 10);
 
         // Act
         var result = await _sut.Handle(command, CancellationToken.None);

@@ -13,8 +13,10 @@ namespace Prisma.Application.Tests.Features.Assignments.Queries.GetAssignmentSub
 public class GetAssignmentSubmissionDetailQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
+
     private readonly IRepository<AssignmentSubmission, int> _submissionRepository = Substitute.For<
         IRepository<AssignmentSubmission, int>
     >();

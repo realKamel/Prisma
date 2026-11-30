@@ -1,13 +1,11 @@
 using Ardalis.Result;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.ObjectStorage;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
-using Prisma.Application.Features.Lessons.Commands.UploadLessonMaterialsCommand;
+using Prisma.Application.Features.Lessons.Commands.UploadLessonMaterials;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
@@ -39,7 +37,6 @@ public class UploadLessonMaterialsCommandHandlerTests
         _sut = new UploadLessonMaterialsCommandHandler(
             _unitOfWork,
             _currentUserService,
-            _identityService,
             _storageService
         );
     }

@@ -7,7 +7,6 @@ public sealed record CreateNotificationsCommand(
     IReadOnlyCollection<Guid> UserIds,
     string Title,
     string Message,
-    string Type,
     Guid? WorkspaceId = null,
     string? Data = null
 ) : ICommand<Result>;

@@ -1,12 +1,11 @@
 using Ardalis.Result;
 using Prisma.Application.Abstractions.Messaging;
 using Prisma.Domain.Aggregates.NotificationAggregate;
-using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 
 namespace Prisma.Application.Features.Notifications.Commands.MarkNotificationsAsRead;
 
-public sealed class MarkNotificationsAsReadCommandHandler(
+internal sealed class MarkNotificationsAsReadCommandHandler(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider
 ) : ICommandHandler<MarkNotificationAsReadCommand, Result>

@@ -7,7 +7,8 @@ using Wolverine;
 
 namespace Prisma.Application.Features.Notifications.Commands.CreateNotifications;
 
-public sealed class CreateNotificationsHandler(IUnitOfWork unitOfWork, IMessageBus messageBus)
+//TODO: this is for now, we should consider add notification type, workspace targeting
+internal sealed class CreateNotificationsHandler(IUnitOfWork unitOfWork, IMessageBus messageBus)
     : ICommandHandler<CreateNotificationsCommand, Result>
 {
     public async Task<Result> Handle(
@@ -26,7 +27,7 @@ public sealed class CreateNotificationsHandler(IUnitOfWork unitOfWork, IMessageB
             .Select(userId =>
                 Notification.Create(
                     userId,
-                    type: "",
+                    type: NotificationType.Announcement,
                     request.Title,
                     request.Message,
                     request.WorkspaceId,

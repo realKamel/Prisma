@@ -6,27 +6,23 @@ public sealed class Notification : BaseEntity<Guid>
 {
     public Guid UserId { get; private set; }
     public Guid? WorkspaceId { get; private set; }
-
-    public string Type { get; private set; } = null!;
-
+    public NotificationType Type { get; private set; }
     public string Title { get; private set; } = null!;
     public string Message { get; private set; } = null!;
     public string? Data { get; private set; }
-
     public DateTimeOffset? ReadAt { get; private set; }
 
     private Notification() { }
 
     public static Notification Create(
         Guid userId,
-        string type,
+        NotificationType type,
         string title,
         string message,
         Guid? workspaceId = null,
         string? data = null
     )
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(type);
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 

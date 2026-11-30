@@ -25,6 +25,8 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
             })
             .IsDescending(false, true, true);
 
+        builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(100).IsRequired();
+
         builder
             .HasIndex(x => new
             {

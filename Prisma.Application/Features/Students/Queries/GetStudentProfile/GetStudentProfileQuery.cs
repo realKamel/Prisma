@@ -1,9 +1,9 @@
 using Ardalis.Result;
 using Prisma.Application.Abstractions.Messaging;
 
-namespace Prisma.Application.Features.Students.Queries.GetStudentProfileQuery;
+namespace Prisma.Application.Features.Students.Queries.GetStudentProfile;
 
-public record GetStudentProfileQuery : IQuery<Result<StudentProfileDto>>;
+public sealed record GetStudentProfileQuery : IQuery<Result<StudentProfileDto>>;
 
 public record StudentProfileDto(
     string FirstName,

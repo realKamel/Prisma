@@ -21,8 +21,8 @@ using Prisma.Application.Features.Students.Queries.GetStudentDashboardQuery;
 using Prisma.Application.Features.Students.Queries.GetStudentHistoryQuery;
 using Prisma.Application.Features.Students.Queries.GetStudentPaymentHistory;
 using Prisma.Application.Features.Students.Queries.GetStudentPerformanceStatus;
-using Prisma.Application.Features.Students.Queries.GetStudentProfileQuery;
-using Prisma.Application.Features.Students.Queries.GetStudentStatsHistoryQuery;
+using Prisma.Application.Features.Students.Queries.GetStudentProfile;
+using Prisma.Application.Features.Students.Queries.GetStudentStatsHistory;
 using Prisma.Application.Features.Students.Queries.GetTeacherCatalog;
 
 namespace Prisma.API.Features.Student;

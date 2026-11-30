@@ -8,7 +8,7 @@ using Prisma.Domain.Specifications.Enrollments;
 using Prisma.Domain.Specifications.QuizAttemptSpecs;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
-namespace Prisma.Application.Features.Students.Queries.GetStudentStatsHistoryQuery;
+namespace Prisma.Application.Features.Students.Queries.GetStudentStatsHistory;
 
 internal sealed class GetStudentStatsHistoryQueryHandler(
     ICurrentUserService currentUserService,
@@ -37,16 +37,13 @@ internal sealed class GetStudentStatsHistoryQueryHandler(
                     e.CompletedAt,
                     e.Lesson!.Sections.Select(s => new SectionHistoryInfo(
                             s.TimeDuration,
-                            s.Progresses
-                                .Where(p => p.StudentId == userId)
+                            s.Progresses.Where(p => p.StudentId == userId)
                                 .Select(p => p.IsCompleted)
                                 .FirstOrDefault(),
-                            s.Progresses
-                                .Where(p => p.StudentId == userId)
+                            s.Progresses.Where(p => p.StudentId == userId)
                                 .Select(p => p.WatchedSeconds)
                                 .FirstOrDefault(),
-                            s.Progresses
-                                .Where(p => p.StudentId == userId)
+                            s.Progresses.Where(p => p.StudentId == userId)
                                 .Select(p => p.UpdatedAt)
                                 .FirstOrDefault()
                         ))
@@ -70,9 +67,7 @@ internal sealed class GetStudentStatsHistoryQueryHandler(
         var response = new StatsHistoryDto
         {
             PurchasedLessons = BuildDailySeries(
-                enrollments
-                    .Where(e => e.CreatedAt.HasValue)
-                    .Select(e => (e.CreatedAt!.Value, 1d)),
+                enrollments.Where(e => e.CreatedAt.HasValue).Select(e => (e.CreatedAt!.Value, 1d)),
                 v => v.Sum(),
                 today
             ),
@@ -100,11 +95,16 @@ internal sealed class GetStudentStatsHistoryQueryHandler(
             ),
             TopQuizScore = attempts
                 .Where(a => a.CreatedAt.HasValue && a.Score.HasValue && a.TotalDegree is > 0)
-                .Select(a => (
-                    Day: DateOnly.FromDateTime(a.CreatedAt!.Value.UtcDateTime),
-                    At: a.CreatedAt!.Value,
-                    Percent: Math.Round((double)(a.Score!.Value / a.TotalDegree!.Value * 100), 1)
-                ))
+                .Select(a =>
+                    (
+                        Day: DateOnly.FromDateTime(a.CreatedAt!.Value.UtcDateTime),
+                        At: a.CreatedAt!.Value,
+                        Percent: Math.Round(
+                            (double)(a.Score!.Value / a.TotalDegree!.Value * 100),
+                            1
+                        )
+                    )
+                )
                 .Where(a => a.Day >= windowStart)
                 .OrderBy(a => a.At)
                 .Select(a => new StatPointDto(a.Day, a.Percent))
@@ -133,10 +133,11 @@ internal sealed class GetStudentStatsHistoryQueryHandler(
     }
 
     public sealed record SectionHistoryInfo(
-        TimeDuration? Duration, 
+        TimeDuration? Duration,
         bool IsCompleted,
-        double WatchedSeconds, 
-        DateTimeOffset? LastActivityAt);
+        double WatchedSeconds,
+        DateTimeOffset? LastActivityAt
+    );
 
     public sealed record EnrollmentHistoryInfo(
         DateTimeOffset? CreatedAt,

@@ -5,7 +5,7 @@ using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Students;
 
-namespace Prisma.Application.Features.Students.Queries.GetStudentProfileQuery;
+namespace Prisma.Application.Features.Students.Queries.GetStudentProfile;
 
 public class GetStudentProfileQueryHandler(
     IUnitOfWork unitOfWork,

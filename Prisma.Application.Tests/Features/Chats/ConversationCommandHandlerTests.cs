@@ -17,9 +17,12 @@ public class ConversationCommandHandlerTests
 {
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
+
     private readonly IConversationRepository _conversationRepository =
         Substitute.For<IConversationRepository>();
+
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly TimeProvider _timeProvider = Substitute.For<TimeProvider>();
 
     [Fact]
     public async Task CreateDirect_WhenConversationExists_ReturnsExistingIdWithoutCreatingAnother()
@@ -157,11 +160,12 @@ public class ConversationCommandHandlerTests
         _conversationRepository
             .GetMessageAsync(conversation.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((Message?)null);
-
+        _timeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow);
         var sut = new MarkAsReadCommandHandler(
             _currentUserService,
             _conversationRepository,
-            _unitOfWork
+            _unitOfWork,
+            _timeProvider
         );
 
         var result = await sut.Handle(
@@ -191,11 +195,12 @@ public class ConversationCommandHandlerTests
         _conversationRepository
             .GetMessageAsync(conversation.Id, message.Id, Arg.Any<CancellationToken>())
             .Returns(message);
-
+        _timeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow);
         var sut = new MarkAsReadCommandHandler(
             _currentUserService,
             _conversationRepository,
-            _unitOfWork
+            _unitOfWork,
+            _timeProvider
         );
 
         var result = await sut.Handle(

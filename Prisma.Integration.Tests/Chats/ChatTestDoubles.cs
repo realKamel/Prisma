@@ -61,7 +61,20 @@ internal sealed class RecordingChatHubService : IChatHubService
         return Task.CompletedTask;
     }
 
-    public Task SendReadReceiptAsync(
+    public Task BroadcastMessageAsync(
+        ChatMessageDto message,
+        CancellationToken cancellationToken = default
+    )
+    {
+        lock (_gate)
+        {
+            _messages.Add(message);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task BroadcastReadReceiptAsync(
         MessageReadReceiptDto receipt,
         CancellationToken cancellationToken = default
     )
@@ -129,11 +142,11 @@ internal sealed class RecordingChatHubService : IChatHubService
 /// <summary>Every chat member is treated as offline, so unread counts are cached instead of pushed.</summary>
 internal sealed class OfflineChatPresenceTracker : IChatPresenceTracker
 {
-    public Task TrackConnectionAsync(
+    public Task<bool> TrackConnectionAsync(
         Guid userId,
         string connectionId,
         CancellationToken cancellationToken = default
-    ) => Task.CompletedTask;
+    ) => Task.FromResult(true);
 
     public Task<bool> DisconnectConnectionAsync(
         Guid userId,

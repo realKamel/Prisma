@@ -69,7 +69,7 @@ public class MessageSentDomainEventHandlerTests
 
         await _chatHubService
             .Received(1)
-            .SendMessageAsync(
+            .BroadcastMessageAsync(
                 Arg.Is<ChatMessageDto>(message =>
                     message.Id == messageSent.MessageId
                     && message.ConversationId == conversationId

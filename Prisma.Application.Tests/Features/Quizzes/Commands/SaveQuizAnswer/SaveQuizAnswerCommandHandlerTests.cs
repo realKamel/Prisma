@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Hybrid;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
@@ -13,15 +14,21 @@ public class SaveQuizAnswerCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
+
     private readonly IRepository<QuizAttempt, int> _attemptRepository = Substitute.For<
         IRepository<QuizAttempt, int>
     >();
+
+    private readonly HybridCache _hybridCache = Substitute.For<HybridCache>();
+
     private readonly IRepository<Quiz, int> _quizRepository = Substitute.For<
         IRepository<Quiz, int>
     >();
+
     private readonly IRepository<AttemptAnswer, int> _answerRepository = Substitute.For<
         IRepository<AttemptAnswer, int>
     >();
+
     private readonly SaveQuizAnswerCommandHandler _handler;
 
     private static readonly Guid StudentId = Guid.NewGuid();
@@ -34,7 +41,7 @@ public class SaveQuizAnswerCommandHandlerTests
         _unitOfWork.GetOrCreateRepository<Quiz, int>().Returns(_quizRepository);
         _unitOfWork.GetOrCreateRepository<AttemptAnswer, int>().Returns(_answerRepository);
 
-        _handler = new SaveQuizAnswerCommandHandler(_unitOfWork, _currentUser);
+        _handler = new SaveQuizAnswerCommandHandler(_unitOfWork, _currentUser, _hybridCache);
     }
 
     #region Helpers

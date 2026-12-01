@@ -27,7 +27,7 @@ public sealed class UnitOfWork(IDbContextOutbox<AppDbContext> outbox) : IUnitOfW
         return (IRepository<TEntity, TKey>)repository;
     }
 
-    public async Task<int> SaveChangesAsync(CancellationToken ct)
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken)
     {
         var pending = dbContext
             .ChangeTracker.Entries()
@@ -36,7 +36,7 @@ public sealed class UnitOfWork(IDbContextOutbox<AppDbContext> outbox) : IUnitOfW
             );
         try
         {
-            await outbox.SaveChangesAndFlushMessagesAsync(ct); // scrapes + saves + commits + flushes
+            await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken); // scrapes + saves + commits + flushes
         }
         catch (DbUpdateException ex)
             when (ex.InnerException

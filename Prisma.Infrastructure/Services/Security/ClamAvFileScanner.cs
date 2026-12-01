@@ -6,16 +6,16 @@ using Prisma.Application.Abstractions.Security;
 
 namespace Prisma.Infrastructure.Services.Security;
 
-internal sealed partial class ClamAvFileScanner(
-    IClamClient client,
-    ILogger<ClamAvFileScanner> logger
-) : IFileScanner
+public sealed partial class ClamAvFileScanner(IClamClient client, ILogger<ClamAvFileScanner> logger)
+    : IFileScanner
 {
     public async Task<Result> ScanAsync(
         Stream content,
         CancellationToken cancellationToken = default
     )
     {
+        ArgumentNullException.ThrowIfNull(content);
+
         var result = await client.ScanStreamAsync(content, cancellationToken);
 
         switch (result.Status)
@@ -44,33 +44,33 @@ internal sealed partial class ClamAvFileScanner(
             default:
                 UnexpectedScanStatus(logger, result.Status);
 
-                throw new IOException($"Unexpected ClamAV status: {result.Status}");
+                throw new InvalidOperationException($"Unexpected ClamAV status: {result.Status}");
         }
     }
 
     [LoggerMessage(
-        EventId = 4011,
+        EventId = 4051,
         Level = LogLevel.Warning,
         Message = "Malware detected during file scan. Threats: {Threats}"
     )]
     private static partial void MalwareDetected(ILogger logger, string threats);
 
     [LoggerMessage(
-        EventId = 4012,
+        EventId = 4052,
         Level = LogLevel.Warning,
         Message = "File exceeded the ClamAV scanning size limit"
     )]
     private static partial void FileTooLarge(ILogger logger);
 
     [LoggerMessage(
-        EventId = 4013,
+        EventId = 4053,
         Level = LogLevel.Error,
         Message = "ClamAV scan failed. Response: {Response}"
     )]
     private static partial void ScanFailed(ILogger logger, string response);
 
     [LoggerMessage(
-        EventId = 4014,
+        EventId = 4054,
         Level = LogLevel.Error,
         Message = "Unexpected ClamAV scan status: {Status}"
     )]

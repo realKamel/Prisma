@@ -264,6 +264,9 @@ dotnet_diagnostic.CA2007.severity = none
 # Database persistence is handled asynchronously through the Unit of Work's SaveChangesAsync().
 
 
+dotnet_diagnostic.IDE0011.severity = silent
+
+
 [**/*.Application/**/*.cs]
 dotnet_diagnostic.CA1849.severity = none
 

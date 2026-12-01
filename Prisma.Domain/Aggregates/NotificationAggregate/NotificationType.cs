@@ -18,6 +18,8 @@ public enum NotificationType
     VideoProcessingCompleted = 203,
     VideoProcessingFailed = 204,
 
+    FileProcessingFailed = 205,
+
     // Student(300-399)
     LessonPublished = 300,
     LessonUpdated = 301,

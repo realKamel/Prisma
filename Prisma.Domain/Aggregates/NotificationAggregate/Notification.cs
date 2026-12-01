@@ -4,6 +4,10 @@ namespace Prisma.Domain.Aggregates.NotificationAggregate;
 
 public sealed class Notification : BaseEntity<Guid>
 {
+    public const int MaxTitleLength = 150;
+    public const int MaxMessageLength = 2000;
+    public const int MaxDataLength = 4000;
+
     public Guid UserId { get; private set; }
     public Guid? WorkspaceId { get; private set; }
     public NotificationType Type { get; private set; }

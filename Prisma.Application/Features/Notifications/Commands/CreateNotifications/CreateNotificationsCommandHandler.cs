@@ -16,9 +16,9 @@ internal sealed class CreateNotificationsHandler(IUnitOfWork unitOfWork, IMessag
         CancellationToken cancellationToken
     )
     {
-        var userIds = request.UserIds.Distinct().ToArray();
+        var userIds = request.UserIds.ToHashSet();
 
-        if (userIds.Length == 0)
+        if (userIds.Count == 0)
         {
             return Result.Success();
         }
@@ -38,8 +38,9 @@ internal sealed class CreateNotificationsHandler(IUnitOfWork unitOfWork, IMessag
 
         unitOfWork.GetOrCreateRepository<Notification, Guid>().AddRange(notifications);
 
+        //FIXME: failure cases ?
         await messageBus.PublishAsync(
-            new DeliverNotifications([.. notifications.Select(x => x.Id)])
+            new DeliverNotificationsRequest([.. notifications.Select(x => x.Id)])
         );
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

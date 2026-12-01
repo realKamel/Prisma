@@ -40,17 +40,18 @@ internal sealed class AuthorizationBehavior<TRequest, TResponse>(
 
         // 2. Only assistants need permission checks.
         if (
-            request.RequiredPermissions?.Count > 0
+            currentUser.UserId.HasValue
+            && request.RequiredPermissions?.Count > 0
             && currentUser.IsInRole(AppRoles.Assistant, cancellationToken)
         )
         {
             var hasPermissions = await identityService.HasPermissionsAsync(
-                currentUser.UserId!.Value,
+                currentUser.UserId.Value,
                 request.RequiredPermissions,
                 cancellationToken
             );
 
-            // todo we must check for equality as well
+            //TODO: we must check for equality as well
             if (!hasPermissions.IsSuccess)
             {
                 return CreateFailure(
@@ -58,6 +59,13 @@ internal sealed class AuthorizationBehavior<TRequest, TResponse>(
                     "Assistant does not have the required permissions."
                 );
             }
+        }
+        else
+        {
+            return CreateFailure(
+                nameof(Result.Forbidden),
+                "User does not have the required permissions."
+            );
         }
 
         return await next(cancellationToken);

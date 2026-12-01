@@ -1,5 +1,5 @@
-using MediatR;
 using Ardalis.Result;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Features.Quizzes.Dtos;
 using Prisma.Domain.Enums;
 
@@ -12,4 +12,4 @@ public record GetGradingListQuery(
     int? QuizId,
     int Page = 1,
     int PageSize = 20
-) : IRequest<Result<GradingListResponseDto>>;
+) : IQuery<Result<GradingListResponseDto>>;

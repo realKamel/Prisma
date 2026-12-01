@@ -1,10 +1,8 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Features.Quizzes.Dtos;
 using Prisma.Domain.Entities.QuizAggregate;
-using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Quizzes;
@@ -13,9 +11,8 @@ namespace Prisma.Application.Features.Quizzes.Queries.GetGradingList;
 
 internal sealed class GetGradingListQueryHandler(
     IUnitOfWork unitOfWork,
-    ICurrentUserService currentUserService,
-    IIdentityService identityService
-) : IRequestHandler<GetGradingListQuery, Result<GradingListResponseDto>>
+    ICurrentUserService currentUserService
+) : IQueryHandler<GetGradingListQuery, Result<GradingListResponseDto>>
 {
     public async Task<Result<GradingListResponseDto>> Handle(
         GetGradingListQuery request,
@@ -23,24 +20,18 @@ internal sealed class GetGradingListQueryHandler(
     )
     {
         var userId = currentUserService.UserId;
-        if (userId is null)
+
+        if (!currentUserService.IsAuthenticated)
         {
             return Result.Unauthorized();
         }
 
-        var user = await identityService.FindByIdAsync(userId.Value, ct);
-
-        if (user is null)
-            return Result.NotFound();
-
-        if (user is Assistant assistant)
+        if (!currentUserService.WorkspaceId.HasValue)
         {
-            if (assistant.TeacherId is null)
-                return Result.Unauthorized("Assistant is not associated with a teacher.");
-            userId = assistant.TeacherId;
+            return Result.Unauthorized("User is not associated with a teacher a or workspace");
         }
 
-        var teacherId = userId.Value;
+        var teacherId = currentUserService.WorkspaceId.Value;
 
         var attemptRepo = unitOfWork.GetOrCreateRepository<QuizAttempt, int>();
         var attempts = await attemptRepo.ListAsync(

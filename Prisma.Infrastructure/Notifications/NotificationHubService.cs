@@ -25,6 +25,8 @@ public sealed class NotificationHubService<THub>(
         CancellationToken cancellationToken = default
     )
     {
-        return hubContext.Clients.User(userId.ToString()).NotificationsReceived(notifications);
+        return hubContext
+            .Clients.User(userId.ToString())
+            .NotificationsReceived(notifications, cancellationToken);
     }
 }

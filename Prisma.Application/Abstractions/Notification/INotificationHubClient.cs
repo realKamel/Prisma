@@ -7,5 +7,8 @@ namespace Prisma.Application.Abstractions.Notification;
 /// </summary>
 public interface INotificationHubClient
 {
-    Task NotificationsReceived(IReadOnlyCollection<NotificationDto> notifications);
+    Task NotificationsReceived(
+        IReadOnlyCollection<NotificationDto> notifications,
+        CancellationToken cancellationToken = default
+    );
 }

@@ -1,44 +1,41 @@
+using Microsoft.EntityFrameworkCore;
 using Prisma.Application.Abstractions.Notification;
+using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Features.Notifications.DTOs;
 using Prisma.Domain.Aggregates.NotificationAggregate;
-using Prisma.Domain.Aggregates.NotificationAggregate.Specifications;
-using Prisma.Domain.Interfaces;
-
-namespace Prisma.Application.Features.Notifications.EventHandlers;
 
 public static class DeliverNotificationsEventHandler
 {
     public static async Task Handle(
-        DeliverNotifications message,
-        IUnitOfWork unitOfWork,
+        DeliverNotificationsRequest message,
+        IReadonlyAppDbContext readonlyAppDbContext,
         INotificationHubService notificationHub,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
-        var notificationsRepository = unitOfWork.GetOrCreateRepository<Notification, Guid>();
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(readonlyAppDbContext);
+        ArgumentNullException.ThrowIfNull(notificationHub);
 
-        var notifications = await notificationsRepository.ListAsync(
-            new NotificationsByIdsSpec(message.NotificationIds),
-            ct
-        );
+        if (message.NotificationIds.Count == 0)
+            return;
 
-        foreach (var group in notifications.GroupBy(x => x.UserId))
-        {
-            var payload = group.Select(MapToNotificationDto).ToList();
+        var notifications = await readonlyAppDbContext
+            .Entity<Notification, Guid>()
+            .Where(n => message.NotificationIds.Contains(n.Id))
+            .Select(n => new { n.UserId, Notification = n.ToNotificationDto() })
+            .ToListAsync(cancellationToken);
 
-            await notificationHub.SendNotificationsAsync(group.Key, payload, ct);
-        }
-    }
+        var lookup = notifications.ToLookup(x => x.UserId);
 
-    private static NotificationDto MapToNotificationDto(Notification notification)
-    {
-        return new NotificationDto(
-            notification.Id,
-            notification.Type,
-            notification.Title,
-            notification.Message,
-            notification.CreatedAt,
-            notification.ReadAt
+        await Task.WhenAll(
+            lookup.Select(group =>
+                notificationHub.SendNotificationsAsync(
+                    group.Key,
+                    [.. group.Select(x => x.Notification)],
+                    cancellationToken
+                )
+            )
         );
     }
 }

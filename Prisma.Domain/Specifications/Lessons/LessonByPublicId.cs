@@ -5,7 +5,7 @@ namespace Prisma.Domain.Specifications.Lessons;
 
 public sealed class LessonByPublicId : Specification<Lesson>
 {
-    public LessonByPublicId(Guid lessonId, bool asNoTracking = false)
+    public LessonByPublicId(Guid lessonId)
     {
         Query
             .Where(l => l.PublicId == lessonId)
@@ -14,10 +14,5 @@ public sealed class LessonByPublicId : Specification<Lesson>
             .Include(x => x.LessonMaterials)
                 .ThenInclude(x => x.FileObject)
             .AsSplitQuery();
-
-        if (asNoTracking)
-        {
-            Query.AsNoTracking();
-        }
     }
 }

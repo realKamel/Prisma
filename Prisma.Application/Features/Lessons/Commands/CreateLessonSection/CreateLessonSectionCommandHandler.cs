@@ -39,7 +39,7 @@ internal sealed class CreateLessonSectionCommandHandler(
         var lessonRepo = unitOfWork.GetOrCreateRepository<Lesson, int>();
 
         var lesson = await lessonRepo.FirstOrDefaultAsync(
-            new LessonByPublicId(request.LessonId, true),
+            new LessonByPublicId(request.LessonId),
             cancellationToken
         );
 

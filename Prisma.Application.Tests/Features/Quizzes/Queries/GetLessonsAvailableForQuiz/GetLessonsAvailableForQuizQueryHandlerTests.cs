@@ -1,4 +1,5 @@
 using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Features.Quizzes.Dtos;
 using Prisma.Application.Features.Quizzes.Queries.GetLessonsAvailableForQuiz;
 using Prisma.Application.Features.Quizzes.Specifications;
@@ -10,18 +11,25 @@ namespace Prisma.Application.Tests.Features.Quizzes.Queries.GetLessonsAvailableF
 public class GetLessonsAvailableForQuizQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly IRepository<Lesson, int> _lessonRepository = Substitute.For<IRepository<Lesson, int>>();
+    private readonly ICurrentUserService _currentUserService =
+        Substitute.For<ICurrentUserService>();
+    private readonly IRepository<Lesson, int> _lessonRepository = Substitute.For<
+        IRepository<Lesson, int>
+    >();
     private readonly GetLessonsAvailableForQuizQueryHandler _handler;
 
     public GetLessonsAvailableForQuizQueryHandlerTests()
     {
         _unitOfWork.GetOrCreateRepository<Lesson, int>().Returns(_lessonRepository);
-        _handler = new GetLessonsAvailableForQuizQueryHandler(_unitOfWork);
+        _handler = new GetLessonsAvailableForQuizQueryHandler(_unitOfWork, _currentUserService);
     }
 
     private void SetupLessons(params LessonOptionDto[] lessons) =>
         _lessonRepository
-            .ListAsync(Arg.Any<LessonsAvailableForQuizSpecification>(), Arg.Any<CancellationToken>())
+            .ListAsync(
+                Arg.Any<LessonsAvailableForQuizSpecification>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(lessons.ToList());
 
     [Fact]
@@ -29,19 +37,15 @@ public class GetLessonsAvailableForQuizQueryHandlerTests
     {
         // Arrange
         SetupLessons(
-    new LessonOptionDto
-    {
-        LessonId = 1,
-        Title = "Algebra Basics"
-    },
-    new LessonOptionDto
-    {
-        LessonId = 2,
-        Title = "Geometry Intro"
-    });
+            new LessonOptionDto { LessonId = 1, Title = "Algebra Basics" },
+            new LessonOptionDto { LessonId = 2, Title = "Geometry Intro" }
+        );
 
         // Act
-        var result = await _handler.Handle(new GetLessonsAvailableForQuizQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetLessonsAvailableForQuizQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         Assert.True(result.IsSuccess);
@@ -50,7 +54,6 @@ public class GetLessonsAvailableForQuizQueryHandlerTests
         Assert.Contains(result.Value, l => l.LessonId == 2 && l.Title == "Geometry Intro");
     }
 
-
     [Fact]
     public async Task Handle_WhenNoLessonsAvailable_ReturnsEmptyList()
     {
@@ -58,7 +61,10 @@ public class GetLessonsAvailableForQuizQueryHandlerTests
         SetupLessons();
 
         // Act
-        var result = await _handler.Handle(new GetLessonsAvailableForQuizQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetLessonsAvailableForQuizQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         Assert.True(result.IsSuccess);

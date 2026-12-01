@@ -18,7 +18,7 @@ public sealed class FileStatus : SmartEnum<FileStatus>
 
     public bool CanBeDownloaded => this == Available;
 
-    public bool CanStartScanning => this == PendingScan;
+    public bool CanStartScanning => this == PendingScan || this == ScanFailed;
 
     public bool IsTerminal => this == Available || this == Rejected;
 

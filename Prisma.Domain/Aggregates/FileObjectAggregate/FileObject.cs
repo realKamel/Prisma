@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Prisma.Domain.Aggregates.FileObjectAggregate.Events;
 using Prisma.Domain.Aggregates.ObjectLibraryAggregate;
 using Prisma.Domain.Common;
 using Prisma.Domain.DomainEvents.ObjectStorage;
@@ -193,10 +194,10 @@ public sealed class FileObject : BaseEntity<Guid>
     public void MarkAsRejected(DateTimeOffset scannedAt, string? reason = null)
     {
         ChangeStatus(FileStatus.Rejected);
-
         ScannedAt = scannedAt;
         ScanStartedAt = null;
         ScanFailureReason = reason;
+        AddDomainEvent(new FileMarkedAsRejectedDomainEvent(this.Id));
     }
 
     public void MarkScanAsFailed(string reason)

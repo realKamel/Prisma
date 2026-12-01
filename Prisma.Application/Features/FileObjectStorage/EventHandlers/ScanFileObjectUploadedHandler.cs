@@ -71,7 +71,7 @@ public static partial class ScanFileObjectUploadedHandler
         }
         catch (Exception exception)
         {
-            logger.LogFailedToScanFileFileid(file.Id, exception);
+            logger.LogFailedToScanFileFailed(file.Id, exception);
 
             file.MarkScanAsFailed();
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -86,22 +86,33 @@ public static partial class ScanFileObjectUploadedHandler
         {
             file.MarkAsAvailable(scannedAt);
         }
-        else
+        else if (result.Status == ResultStatus.Error)
         {
             file.MarkAsRejected(scannedAt);
-            logger.LogMalwareDetectedInFileFileid(file.Id);
+            logger.LogMalwareDetectedInFileFailed(file.Id);
+        }
+        else if (result.Status == ResultStatus.Invalid)
+        {
+            file.MarkAsRejected(scannedAt);
+            logger.LogFileRejectedDuringScan(file.Id);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     [LoggerMessage(LogLevel.Warning, "Malware detected in file {FileId}")]
-    private static partial void LogMalwareDetectedInFileFileid(this ILogger logger, Guid fileId);
+    private static partial void LogMalwareDetectedInFileFailed(this ILogger logger, Guid fileId);
 
     [LoggerMessage(LogLevel.Error, "Failed to scan file {FileId}")]
-    private static partial void LogFailedToScanFileFileid(
+    private static partial void LogFailedToScanFileFailed(
         this ILogger logger,
         Guid fileId,
         Exception exception
     );
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "File {FileId} was rejected during scanning due to validation failure"
+    )]
+    private static partial void LogFileRejectedDuringScan(this ILogger logger, Guid fileId);
 }

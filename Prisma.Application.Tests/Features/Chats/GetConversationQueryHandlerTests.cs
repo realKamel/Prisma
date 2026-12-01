@@ -2,7 +2,7 @@ using Ardalis.Result;
 using FluentAssertions;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Features.Chats.Queries.GetConversation;
 using Prisma.Domain.Entities.ChatAggregate;
 using Prisma.Domain.Enums;
@@ -14,8 +14,11 @@ public class GetConversationQueryHandlerTests
 {
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
+
     private readonly IConversationRepository _conversationRepository =
         Substitute.For<IConversationRepository>();
+
+    private readonly IReadonlyAppDbContext _appDbContext = Substitute.For<IReadonlyAppDbContext>();
 
     [Fact]
     public async Task Handle_WhenConversationIsMissing_ReturnsNotFound()
@@ -25,7 +28,7 @@ public class GetConversationQueryHandlerTests
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((Conversation?)null);
 
-        var sut = new GetConversationQueryHandler(_currentUserService, _conversationRepository);
+        var sut = new GetConversationQueryHandler(_currentUserService, _appDbContext);
 
         var result = await sut.Handle(
             new GetConversationQuery(Guid.NewGuid()),
@@ -45,7 +48,7 @@ public class GetConversationQueryHandlerTests
             .GetByIdAsync(conversation.Id, Arg.Any<CancellationToken>())
             .Returns(conversation);
 
-        var sut = new GetConversationQueryHandler(_currentUserService, _conversationRepository);
+        var sut = new GetConversationQueryHandler(_currentUserService, _appDbContext);
 
         var result = await sut.Handle(
             new GetConversationQuery(conversation.Id),
@@ -67,7 +70,7 @@ public class GetConversationQueryHandlerTests
             .GetByIdAsync(conversation.Id, Arg.Any<CancellationToken>())
             .Returns(conversation);
 
-        var sut = new GetConversationQueryHandler(_currentUserService, _conversationRepository);
+        var sut = new GetConversationQueryHandler(_currentUserService, _appDbContext);
 
         var result = await sut.Handle(
             new GetConversationQuery(conversation.Id),

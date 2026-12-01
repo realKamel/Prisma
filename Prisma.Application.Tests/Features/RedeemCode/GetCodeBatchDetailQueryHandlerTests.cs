@@ -17,9 +17,11 @@ public class GetCodeBatchDetailQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
+
     private readonly IRepository<RedeemCodeEntity, int> _batchRepo = Substitute.For<
         IRepository<RedeemCodeEntity, int>
     >();
+
     private readonly GetCodeBatchDetailQueryHandler _sut;
 
     private readonly Guid _teacherId = Guid.NewGuid();
@@ -42,9 +44,9 @@ public class GetCodeBatchDetailQueryHandlerTests
         {
             Id = 1,
             AcademicYearId = 1,
-            AcademicYear = new AcademicYear { Title = "الأول الثانوي" },
+            AcademicYear = new AcademicYear("الأول الثانوي"),
             LessonId = 1,
-            Lesson = new Domain.Entities.LessonAggregate.Lesson { Title = "الكهرباء الساكنة" },
+            Lesson = new Lesson { Title = "الكهرباء الساكنة" },
             TotalCodes = 2,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-2),
             GeneratedCodes = new List<GeneratedCode>

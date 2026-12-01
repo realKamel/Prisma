@@ -15,13 +15,17 @@ namespace Prisma.Application.Tests.Features.Lessons.Queries;
 public class GetLessonPlayerQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<
         IRepository<Lesson, int>
     >();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
+
     private readonly IVideoStorageService _videoStorageService =
         Substitute.For<IVideoStorageService>();
+
     private readonly IStorageService _storageService = Substitute.For<IStorageService>();
     private readonly GetLessonPlayerQueryHandler _sut;
 
@@ -116,7 +120,7 @@ public class GetLessonPlayerQueryHandlerTests
             {
                 Title = "ملخص الدرس.pdf",
                 DownloadUrl = "materials/summary.pdf",
-                Type = 0, // الهاندلر بيحولها لـ "pdf"
+                Type = "application/pdf", // الهاندلر بيحولها لـ "pdf"
             },
         };
 

@@ -1,4 +1,3 @@
-
 using NSubstitute;
 using Prisma.Application.Features.Quizzes.Commands.DeleteQuiz;
 using Prisma.Domain.Entities.LessonAggregate;
@@ -10,13 +9,22 @@ using Prisma.Domain.Specifications.Quizzes;
 
 namespace Prisma.Application.Tests.Features.Quizzes.Commands.DeleteQuiz;
 
-
 public class DeleteQuizCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly IRepository<Quiz, int> _quizRepository = Substitute.For<IRepository<Quiz, int>>();
-    private readonly IRepository<Lesson, int> _lessonRepository = Substitute.For<IRepository<Lesson, int>>();
-    private readonly IRepository<QuizAttempt, int> _attemptRepository = Substitute.For<IRepository<QuizAttempt, int>>();
+
+    private readonly IRepository<Quiz, int> _quizRepository = Substitute.For<
+        IRepository<Quiz, int>
+    >();
+
+    private readonly IRepository<Lesson, int> _lessonRepository = Substitute.For<
+        IRepository<Lesson, int>
+    >();
+
+    private readonly IRepository<QuizAttempt, int> _attemptRepository = Substitute.For<
+        IRepository<QuizAttempt, int>
+    >();
+
     private readonly DeleteQuizCommandHandler _handler;
 
     private static readonly DeleteQuizCommand ValidCommand = new(QuizId: 1);
@@ -35,7 +43,8 @@ public class DeleteQuizCommandHandlerTests
     private static Quiz CreateQuiz(
         int id = 1,
         QuizScope scope = QuizScope.ComprehensiveExam,
-        int? lessonId = null) =>
+        int? lessonId = null
+    ) =>
         new()
         {
             Id = id,
@@ -43,7 +52,6 @@ public class DeleteQuizCommandHandlerTests
             Scope = scope,
             LessonId = lessonId,
         };
-
 
     private void SetupQuiz(Quiz? quiz) =>
         _quizRepository
@@ -55,7 +63,8 @@ public class DeleteQuizCommandHandlerTests
         _attemptRepository
             .AnyAsync(
                 Arg.Any<SubmittedAttemptsForQuizSpecification>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(hasAttempts);
     }
 
@@ -88,13 +97,15 @@ public class DeleteQuizCommandHandlerTests
         SetupQuiz(quiz);
         SetupHasSubmittedAttempts(true);
 
-
         // Act
         var result = await _handler.Handle(ValidCommand, CancellationToken.None);
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("مينفعش تحذف/ي اختبار عنده محاولات مسلمة أو متصححة", result.GetResultMessage());
+        Assert.Equal(
+            "مينفعش تحذف/ي اختبار عنده محاولات مسلمة أو متصححة",
+            result.GetResultMessage()
+        );
         Assert.False(quiz.IsDeleted);
 
         _quizRepository.DidNotReceive().Update(Arg.Any<Quiz>());
@@ -153,7 +164,12 @@ public class DeleteQuizCommandHandlerTests
     {
         // Arrange
         var quiz = CreateQuiz(scope: QuizScope.LessonQuiz, lessonId: 10);
-        var lesson = new Lesson { Id = 10, Title = "Lesson", QuizId = quiz.Id };
+        var lesson = new Lesson
+        {
+            Id = 10,
+            Title = "Lesson",
+            QuizId = quiz.Id,
+        };
 
         SetupQuiz(quiz);
         SetupHasSubmittedAttempts(false);
@@ -201,8 +217,9 @@ public class DeleteQuizCommandHandlerTests
 
         // Assert
         Assert.True(result.IsSuccess);
-        await _lessonRepository.DidNotReceive().FirstOrDefaultAsync(
-            Arg.Any<LessonByIdSpecification>(), Arg.Any<CancellationToken>());
+        await _lessonRepository
+            .DidNotReceive()
+            .FirstOrDefaultAsync(Arg.Any<LessonByIdSpecification>(), Arg.Any<CancellationToken>());
     }
 
     #endregion

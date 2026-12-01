@@ -22,12 +22,15 @@ public class GetLessonsCatalogQueryHandlerTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
     private readonly IStorageService _storageService = Substitute.For<IStorageService>();
+
     private readonly IRepository<Student, Guid> _studentRepository = Substitute.For<
         IRepository<Student, Guid>
     >();
+
     private readonly IRepository<Enrollment, int> _enrollmentRepository = Substitute.For<
         IRepository<Enrollment, int>
     >();
+
     private readonly GetPaginatedLessonsCatalogQueryHandler _handler;
 
     private static readonly Guid StudentId = Guid.NewGuid();

@@ -16,20 +16,26 @@ namespace Prisma.Application.Tests.Features.Assistants.Queries;
 public class GetAssistantDetailedLogsQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
+
     private readonly IRepository<AuditLog, long> _auditLogRepo = Substitute.For<
         IRepository<AuditLog, long>
     >();
+
     private readonly IRepository<Student, Guid> _studentRepo = Substitute.For<
         IRepository<Student, Guid>
     >();
+
     private readonly IRepository<Enrollment, int> _enrollmentRepo = Substitute.For<
         IRepository<Enrollment, int>
     >();
+
     private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<
         IRepository<Lesson, int>
     >();
+
     private readonly GetAssistantDetailedLogsQueryHandler _sut;
 
     public GetAssistantDetailedLogsQueryHandlerTests()
@@ -85,7 +91,7 @@ public class GetAssistantDetailedLogsQueryHandlerTests
             FirstName = "محمد",
             LastName = "علي",
             UserName = "mohamed_ali",
-            AcademicYear = new() { Title = "الصف الثالث الإعدادي" },
+            AcademicYear = new("الصف الثالث الإعدادي"),
         };
 
         // fakeStudent.UpdateAcademicYear();
@@ -157,7 +163,7 @@ public class GetAssistantDetailedLogsQueryHandlerTests
         {
             FirstName = "سارة",
             LastName = "أحمد",
-            AcademicYear = new() { Title = "الصف الأول الثانوي" },
+            AcademicYear = new("الصف الأول الثانوي"),
         };
 
         _auditLogRepo

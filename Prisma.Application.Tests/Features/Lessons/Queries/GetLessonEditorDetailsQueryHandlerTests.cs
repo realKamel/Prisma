@@ -16,6 +16,7 @@ namespace Prisma.Application.Tests.Features.Lessons.Queries;
 public class GetLessonEditorDetailsQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<
         IRepository<Lesson, int>
     >();
@@ -27,6 +28,7 @@ public class GetLessonEditorDetailsQueryHandlerTests
     private readonly IStorageService _storageService = Substitute.For<IStorageService>();
     private readonly GetLessonEditorDetailsQueryHandler _sut;
     private readonly IIdentityService _identityService = Substitute.For<IIdentityService>();
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
 
@@ -187,8 +189,8 @@ public class GetLessonEditorDetailsQueryHandlerTests
         // 3. بناء جميع المراحل الدراسية الوهمية
         var fakeAllAcademicYears = new List<AcademicYear>
         {
-            new() { Id = 1, Title = "الصف الأول الإعدادي" },
-            new() { Id = 2, Title = "الصف الثاني الإعدادي" },
+            new("الصف الأول الإعدادي"),
+            new("الصف الثاني الإعدادي"),
         };
 
         // إعداد الـ Mocks للـ Repositories بناءً على الـ Specifications والتوقيعات المستخدمة

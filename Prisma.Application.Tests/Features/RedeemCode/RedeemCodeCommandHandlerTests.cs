@@ -74,7 +74,7 @@ public class RedeemCodeCommandHandlerTests
                 Arg.Any<LessonWithProjectionSpec<LessonInfo>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new LessonInfo(Id: 987, validityDuration: 3600));
+            .Returns(new LessonInfo(Id: 987, validityDuration: 3600, Price: 100, Currency: "EGP"));
 
         _sut = new RedeemCodeCommandHandler(_unitOfWork, _currentUser);
     }

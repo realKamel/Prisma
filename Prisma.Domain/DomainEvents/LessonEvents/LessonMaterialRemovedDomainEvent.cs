@@ -2,4 +2,4 @@ using Prisma.Domain.Common;
 
 namespace Prisma.Domain.DomainEvents.LessonEvents;
 
-public record LessonMaterialRemovedDomainEvent(Guid FileObjectId) : BaseDomainEvent;
+public sealed record LessonMaterialRemovedDomainEvent(Guid FileObjectId) : BaseDomainEvent;

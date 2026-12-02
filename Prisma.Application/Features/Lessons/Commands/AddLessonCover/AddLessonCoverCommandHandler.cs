@@ -71,8 +71,7 @@ public sealed partial class AddLessonCoverCommandHandler(
         var fileId = Guid.CreateVersion7();
 
         var objectKey = UrlsHelper.ConstructLessonCoverFileObjectKey(
-            lessonId: request.PublicLessonId,
-            fileId
+            lessonId: request.PublicLessonId
         );
 
         var objectStorageAddFileResult = objectStorage.AddFile(
@@ -89,7 +88,6 @@ public sealed partial class AddLessonCoverCommandHandler(
         }
 
         request.Content.Seek(0, SeekOrigin.Begin);
-        // request.Content.Position = 0;
 
         try
         {
@@ -124,7 +122,7 @@ public sealed partial class AddLessonCoverCommandHandler(
 
             FailedToUploadLessonCoverForLesson(logger, exception, request.PublicLessonId);
 
-            return Result.CriticalError(["Failed to upload lesson cover."]);
+            return Result.CriticalError("Failed to upload lesson cover.");
         }
 
         return Result.NoContent();

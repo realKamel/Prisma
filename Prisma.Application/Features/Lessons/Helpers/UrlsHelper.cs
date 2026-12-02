@@ -17,9 +17,9 @@ public static class UrlsHelper
         );
     }
 
-    public static string ConstructLessonCoverFileObjectKey(Guid lessonId, Guid objectKey)
+    public static string ConstructLessonCoverFileObjectKey(Guid lessonId)
     {
-        return ConstructObjectKey("lessons", lessonId.ToString(), objectKey.ToString());
+        return ConstructObjectKey("lessons", lessonId.ToString(), "cover");
     }
 
     public static string ConstructLessonAssignmentObjectKey(Guid lessonId, Guid objectKey)

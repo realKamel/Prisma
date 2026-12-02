@@ -1,4 +1,3 @@
-using Prisma.Application.Abstractions.Notification;
 using Prisma.Application.Features.Notifications.DTOs;
 using Prisma.Domain.Aggregates.FileObjectAggregate;
 using Prisma.Domain.Aggregates.FileObjectAggregate.Events;

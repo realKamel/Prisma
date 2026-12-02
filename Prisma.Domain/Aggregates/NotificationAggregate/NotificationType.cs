@@ -19,6 +19,7 @@ public enum NotificationType
     VideoProcessingFailed = 204,
 
     FileProcessingFailed = 205,
+    FileProcessingMarkedFileAvailable = 206,
 
     // Student(300-399)
     LessonPublished = 300,

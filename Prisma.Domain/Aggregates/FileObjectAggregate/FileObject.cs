@@ -184,7 +184,7 @@ public sealed class FileObject : BaseEntity<Guid>
     public void MarkAsAvailable(DateTimeOffset scannedAt, string? contentHash = null)
     {
         ChangeStatus(FileStatus.Available);
-
+        AddDomainEvent(new FileMarkedAsAvailableDomainEvent(this.Id));
         ScannedAt = scannedAt;
         ScanStartedAt = null;
         ContentHash = contentHash;

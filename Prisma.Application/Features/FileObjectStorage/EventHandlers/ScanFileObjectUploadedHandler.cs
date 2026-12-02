@@ -5,6 +5,7 @@ using Prisma.Application.Abstractions.ObjectStorage;
 using Prisma.Application.Abstractions.Security;
 using Prisma.Domain.Aggregates.FileObjectAggregate;
 using Prisma.Domain.Aggregates.FileObjectAggregate.Specifications;
+using Prisma.Domain.Aggregates.NotificationAggregate;
 using Prisma.Domain.DomainEvents.ObjectStorage;
 using Prisma.Domain.Interfaces;
 

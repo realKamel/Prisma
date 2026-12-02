@@ -43,6 +43,6 @@ internal sealed class DeattachLessonAssignmentCommandHandler(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success();
+        return Result.NoContent();
     }
 }

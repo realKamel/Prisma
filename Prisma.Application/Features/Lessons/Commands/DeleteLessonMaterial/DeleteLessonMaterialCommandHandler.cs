@@ -7,7 +7,7 @@ using Prisma.Domain.Specifications.Lessons;
 
 namespace Prisma.Application.Features.Lessons.Commands.DeleteLessonMaterial;
 
-public sealed class DeleteLessonMaterialCommandHandler(
+internal sealed class DeleteLessonMaterialCommandHandler(
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUserService
 ) : ICommandHandler<DeleteLessonMaterialCommand, Result>

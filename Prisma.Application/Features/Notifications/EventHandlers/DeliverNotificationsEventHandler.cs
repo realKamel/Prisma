@@ -4,6 +4,8 @@ using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Features.Notifications.DTOs;
 using Prisma.Domain.Aggregates.NotificationAggregate;
 
+namespace Prisma.Application.Features.Notifications.EventHandlers;
+
 public static class DeliverNotificationsEventHandler
 {
     public static async Task Handle(
@@ -18,7 +20,9 @@ public static class DeliverNotificationsEventHandler
         ArgumentNullException.ThrowIfNull(notificationHub);
 
         if (message.NotificationIds.Count == 0)
+        {
             return;
+        }
 
         var notifications = await readonlyAppDbContext
             .Entity<Notification, Guid>()

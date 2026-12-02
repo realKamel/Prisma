@@ -12,6 +12,7 @@ public sealed class LessonByIdSpecification : Specification<Lesson>
             .Include(x => x.Assignment)
                 .ThenInclude(l => l.FileObject)
             .Include(l => l.Sections)
+                .ThenInclude(s => s.Video)
             .Include(x => x.LessonMaterials)
                 .ThenInclude(x => x.FileObject)
             .AsSplitQuery();

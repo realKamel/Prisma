@@ -11,6 +11,7 @@ public sealed class LessonByPublicId : Specification<Lesson>
             .Where(l => l.PublicId == lessonId)
             .Include(x => x.Sections)
             .Include(l => l.Assignment)
+                .ThenInclude(a => a.FileObject)
             .Include(x => x.LessonMaterials)
                 .ThenInclude(x => x.FileObject)
             .AsSplitQuery();

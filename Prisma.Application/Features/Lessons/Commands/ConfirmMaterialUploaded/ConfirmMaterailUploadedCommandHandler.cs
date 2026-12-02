@@ -10,7 +10,7 @@ using Prisma.Domain.Specifications.ObjectStorageSpec;
 
 namespace Prisma.Application.Features.Lessons.Commands.ConfirmMaterialUploaded;
 
-public sealed class ConfirmMaterialUploadedCommandHandler(
+internal sealed class ConfirmMaterialUploadedCommandHandler(
     IUnitOfWork unitOfWork,
     IStorageService storageService
 ) : ICommandHandler<ConfirmMaterialUploadedCommand, Result>
@@ -29,7 +29,7 @@ public sealed class ConfirmMaterialUploadedCommandHandler(
 
         if (lesson is null)
         {
-            return Result.NotFound();
+            return Result.NotFound("Requested lesson is not found");
         }
 
         var materialToBeUpdated = lesson.LessonMaterials.FirstOrDefault(x =>
@@ -38,7 +38,7 @@ public sealed class ConfirmMaterialUploadedCommandHandler(
 
         if (materialToBeUpdated?.FileObjectId is null)
         {
-            return Result.NotFound();
+            return Result.NotFound("There is no supporting file for this material upload request");
         }
 
         var objectId = materialToBeUpdated.FileObjectId;

@@ -1,11 +1,19 @@
 ﻿using Ardalis.Specification;
 using Prisma.Domain.Entities.LessonAggregate;
+
 namespace Prisma.Domain.Specifications.Lessons;
 
-public class LessonByIdSpecification: Specification<Lesson>
+public sealed class LessonByIdSpecification : Specification<Lesson>
 {
     public LessonByIdSpecification(int lessonId)
     {
-        Query.Where(l => l.Id == lessonId);
+        Query
+            .Where(l => l.Id == lessonId)
+            .Include(x => x.Assignment)
+                .ThenInclude(l => l.FileObject)
+            .Include(l => l.Sections)
+            .Include(x => x.LessonMaterials)
+                .ThenInclude(x => x.FileObject)
+            .AsSplitQuery();
     }
 }

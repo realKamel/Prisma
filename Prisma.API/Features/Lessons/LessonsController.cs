@@ -20,7 +20,7 @@ using Prisma.Application.Features.Lessons.Commands.DeleteLessonCommand;
 using Prisma.Application.Features.Lessons.Commands.DeleteLessonMaterial;
 using Prisma.Application.Features.Lessons.Commands.RenewSectionUploadLink;
 using Prisma.Application.Features.Lessons.Commands.ToggleLessonStatus;
-using Prisma.Application.Features.Lessons.Commands.UpdateLessonCommand;
+using Prisma.Application.Features.Lessons.Commands.UpdateLesson;
 using Prisma.Application.Features.Lessons.Commands.UploadLessonMaterials;
 using Prisma.Application.Features.Lessons.Queries.GetLessonDetails;
 using Prisma.Application.Features.Lessons.Queries.GetLessonEditorDetails;

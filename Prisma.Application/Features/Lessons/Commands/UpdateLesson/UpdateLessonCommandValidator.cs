@@ -1,11 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using FluentValidation;
+﻿using FluentValidation;
 
-namespace Prisma.Application.Features.Lessons.Commands.UpdateLessonCommand;
+namespace Prisma.Application.Features.Lessons.Commands.UpdateLesson;
 
-public class UpdateLessonCommandValidator : AbstractValidator<UpdateLessonDetailsCommand>
+public sealed class UpdateLessonCommandValidator : AbstractValidator<UpdateLessonDetailsCommand>
 {
     public UpdateLessonCommandValidator()
     {

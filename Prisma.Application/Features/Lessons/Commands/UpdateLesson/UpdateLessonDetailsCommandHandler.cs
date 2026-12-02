@@ -1,7 +1,7 @@
 using Ardalis.Result;
-using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Abstractions.ObjectStorage;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
@@ -12,7 +12,7 @@ using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
-namespace Prisma.Application.Features.Lessons.Commands.UpdateLessonCommand;
+namespace Prisma.Application.Features.Lessons.Commands.UpdateLesson;
 
 internal sealed class UpdateLessonDetailsCommandHandler(
     IUnitOfWork unitOfWork,
@@ -20,7 +20,7 @@ internal sealed class UpdateLessonDetailsCommandHandler(
     UserManager<User> userManager,
     IStorageService storageService,
     IVideoStorageService videoStorageService
-) : IRequestHandler<UpdateLessonDetailsCommand, Result<UpdateLessonResponse>>
+) : ICommandHandler<UpdateLessonDetailsCommand, Result<UpdateLessonResponse>>
 {
     public async Task<Result<UpdateLessonResponse>> Handle(
         UpdateLessonDetailsCommand request,

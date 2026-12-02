@@ -18,7 +18,9 @@ using Prisma.Application.Features.Lessons.Commands.CreateLessonSection;
 using Prisma.Application.Features.Lessons.Commands.DeattachLessonAssignment;
 using Prisma.Application.Features.Lessons.Commands.DeleteLessonCommand;
 using Prisma.Application.Features.Lessons.Commands.DeleteLessonMaterial;
+using Prisma.Application.Features.Lessons.Commands.PublishLesson;
 using Prisma.Application.Features.Lessons.Commands.RenewSectionUploadLink;
+using Prisma.Application.Features.Lessons.Commands.SaveLesson;
 using Prisma.Application.Features.Lessons.Commands.ToggleLessonStatus;
 using Prisma.Application.Features.Lessons.Commands.UpdateLesson;
 using Prisma.Application.Features.Lessons.Commands.UploadLessonMaterials;
@@ -424,5 +426,38 @@ public sealed class LessonsController(IMediator mediator) : ApiController
             new DeattachLessonAssignmentCommand(lessonId),
             cancellationToken
         );
+    }
+
+    [HttpPost("{lessonId:guid}/save")]
+    [ExpectedFailures(
+        ResultStatus.CriticalError,
+        ResultStatus.Error,
+        ResultStatus.Unauthorized,
+        ResultStatus.Invalid
+    )]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<Result> SaveLesson(
+        [FromRoute] Guid lessonId,
+        [FromBody] bool autoPublish,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(new SaveLessonCommand(lessonId, autoPublish), cancellationToken);
+    }
+
+    [HttpPost("{lessonId:guid}/publish")]
+    [ExpectedFailures(
+        ResultStatus.CriticalError,
+        ResultStatus.Error,
+        ResultStatus.Unauthorized,
+        ResultStatus.Invalid
+    )]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<Result> PublishLesson(
+        [FromRoute] Guid lessonId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(new PublishLessonCommand(lessonId), cancellationToken);
     }
 }

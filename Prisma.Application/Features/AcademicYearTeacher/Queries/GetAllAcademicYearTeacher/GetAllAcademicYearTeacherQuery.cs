@@ -1,11 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using Ardalis.Result;
-using MediatR;
+﻿using Ardalis.Result;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Features.AcademicYears.Dtos;
 
 namespace Prisma.Application.Features.AcademicYearTeacher.Queries.GetAllAcademicYearTeacher;
 
-public record GetAllAcademicYearTeacherQuery : IRequest<Result<List<AcademicYearOptionDto>>>;
-
+public sealed record GetAllAcademicYearTeacherQuery : IQuery<Result<List<AcademicYearOptionDto>>>;

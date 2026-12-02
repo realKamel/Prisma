@@ -1,62 +1,37 @@
 ﻿using Ardalis.Result;
-using MediatR;
-using Microsoft.AspNetCore.Identity;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.Constants;
 using Prisma.Application.Features.AcademicYears.Dtos;
-using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.AcademicYearTeacher;
 
 namespace Prisma.Application.Features.AcademicYearTeacher.Queries.GetAllAcademicYearTeacher;
 
-public class GetAllAcademicYearTeacherQueryHandler(
+internal sealed class GetAllAcademicYearTeacherQueryHandler(
     IUnitOfWork unitOfWork,
-    ICurrentUserService currentUserService,
-    IIdentityService identityService
-) : IRequestHandler<GetAllAcademicYearTeacherQuery, Result<List<AcademicYearOptionDto>>>
+    ICurrentUserService currentUserService
+) : IQueryHandler<GetAllAcademicYearTeacherQuery, Result<List<AcademicYearOptionDto>>>
 {
     public async Task<Result<List<AcademicYearOptionDto>>> Handle(
         GetAllAcademicYearTeacherQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
-        var userId = currentUserService.UserId;
-
-        if (userId is null)
+        if (!currentUserService.IsAuthenticated || !currentUserService.UserId.HasValue)
         {
             return Result.Unauthorized();
         }
-
-        var user = await identityService.FindByIdAsync(userId.Value);
-
-        if (user is null)
-        {
-            return Result.Unauthorized();
-        }
-
-        var roles = await identityService.GetRolesAsync(user);
 
         Guid teacherId = Guid.Empty;
 
-        if (roles.Contains(AppRoles.Teacher))
+        if (currentUserService.Role == AppRoles.Teacher)
         {
-            teacherId = user.Id;
+            teacherId = currentUserService.UserId.Value;
         }
-        else if (roles.Contains(AppRoles.Assistant))
+        else if (currentUserService.Role == AppRoles.Assistant)
         {
-            if (user is not Assistant assistant)
-            {
-                return Result.Error("Assistant record is missing teacher assignment.");
-            }
-
-            if (assistant.TeacherId is null)
-            {
-                return Result.Error("This assistant is not assigned to a teacher.");
-            }
-
-            teacherId = assistant.TeacherId.Value;
+            teacherId = currentUserService.WorkspaceId.Value;
         }
 
         var repo = unitOfWork.GetOrCreateRepository<
@@ -70,10 +45,10 @@ public class GetAllAcademicYearTeacherQueryHandler(
                 a => new AcademicYearOptionDto
                 {
                     Id = a.AcademicYearId,
-                    Name = a.AcademicYear.Title ?? string.Empty,
+                    Name = a.AcademicYear.Title,
                 }
             ),
-            ct
+            cancellationToken
         );
 
         return years.ToList();

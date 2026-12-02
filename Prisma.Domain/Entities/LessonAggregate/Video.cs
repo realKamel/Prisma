@@ -171,7 +171,7 @@ public sealed class Video : BaseEntity
         Uri? thumbnailUrl = null
     )
     {
-        AddDomainEvent(new VideoProcessingCompletedEvent(Id, SectionId));
+        AddDomainEvent(new VideoProcessingCompletedEvent(Id, SectionId, Section.LessonId));
         return TransitionTo(
             VideoStatus.Finished,
             occurredAt,
@@ -317,18 +317,7 @@ public sealed class Video : BaseEntity
         }
         else if (nextStatus.IsReadyForPlayback && !wasReadyForPlayback)
         {
-            AddDomainEvent(
-                new VideoProcessingCompletedDomainEvent(
-                    Guid.CreateVersion7(),
-                    Id,
-                    ProviderVideoId,
-                    ProviderVideoLibraryId,
-                    SectionId,
-                    TimeDuration.Seconds,
-                    StorageSizeBytes,
-                    ThumbnailUrl
-                )
-            );
+            AddDomainEvent(new VideoProcessingCompletedEvent(Id, Section.Id, Section.Lesson.Id));
         }
 
         return Result.Success();

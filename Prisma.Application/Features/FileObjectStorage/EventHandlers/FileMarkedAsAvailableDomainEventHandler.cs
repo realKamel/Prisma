@@ -3,7 +3,9 @@ using Prisma.Domain.Aggregates.FileObjectAggregate;
 using Prisma.Domain.Aggregates.FileObjectAggregate.Events;
 using Prisma.Domain.Aggregates.FileObjectAggregate.Specifications;
 using Prisma.Domain.Aggregates.NotificationAggregate;
+using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Interfaces;
+using Prisma.Domain.Specifications.Lessons;
 
 namespace Prisma.Application.Features.FileObjectStorage.EventHandlers;
 
@@ -34,19 +36,35 @@ public static class FileMarkedAsAvailableDomainEventHandler
 
         var fileName = fileObject.FileName;
 
-        var notification = Notification.Create(
-            teacherId,
-            NotificationType.FileProcessingMarkedFileAvailable,
-            $"{fileName} is processed",
-            "file processing is completed and is ready to be published with its lesson"
-        );
+        var notifications = new List<Notification>
+        {
+            Notification.Create(
+                teacherId,
+                NotificationType.FileProcessingMarkedFileAvailable,
+                $"{fileName} is processed",
+                "file processing is completed and is ready to be published with its lesson"
+            ),
+        };
 
         var notificationsRepository = unitOfWork.GetOrCreateRepository<Notification, Guid>();
 
-        notificationsRepository.Add(notification);
+        var lessonRepository = unitOfWork.GetOrCreateRepository<Lesson, int>();
+
+        var lesson = await lessonRepository.FirstOrDefaultAsync(
+            new LessonByFileObjectIdSpec(message.FileId),
+            cancellationToken
+        );
+
+        if (lesson is not null && lesson.AutoPublish && lesson.AreAllPartsReady)
+        {
+            //TODO: i think user must be notified here, just ideas not fully explored
+            var result = lesson.TryAutoPublish();
+        }
+
+        notificationsRepository.AddRange(notifications);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new DeliverNotificationsRequest([notification.Id]);
+        return new DeliverNotificationsRequest([.. notifications.Select(x => x.Id)]);
     }
 }

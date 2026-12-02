@@ -1051,6 +1051,9 @@ namespace Prisma.Infrastructure.Persistence.Migrations
                     b.Property<int?>("AssignmentId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("AutoPublish")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -21,6 +21,9 @@ public enum NotificationType
     FileProcessingFailed = 205,
     FileProcessingMarkedFileAvailable = 206,
 
+    LessonAutoPublishingCompleted = 207,
+    LessonAutoPublishingFailed = 208,
+
     // Student(300-399)
     LessonPublished = 300,
     LessonUpdated = 301,

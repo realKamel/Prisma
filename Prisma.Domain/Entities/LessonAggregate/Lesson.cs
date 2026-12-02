@@ -27,7 +27,7 @@ public sealed class Lesson : BaseEntity
     public Guid? ImageFileObjectId { get; set; }
 
     public string? VideoUrl { get; set; }
-
+    public bool AutoPublish { get; private set; }
     public LessonStatus Status { get; set; }
 
     // public DateTimeOffset? EndDate { get; set; }
@@ -207,6 +207,11 @@ public sealed class Lesson : BaseEntity
         Assignment = assignment;
     }
 
+    public void WithAutoPublish(bool autoPublish = true)
+    {
+        AutoPublish = autoPublish;
+    }
+
     public void AttachToAcademicYear(AcademicYear academicYear)
     {
         ArgumentNullException.ThrowIfNull(academicYear);
@@ -311,5 +316,22 @@ public sealed class Lesson : BaseEntity
         AddDomainEvent(new LessonPublishedDomainEvent(Id));
 
         return Result.Success();
+    }
+
+    public void MarkPublishFailed()
+    {
+        Status = LessonStatus.UnPublish;
+
+        AddDomainEvent(new LessonPublishingFailedDomainEvent(Id));
+    }
+
+    public Result TryAutoPublish()
+    {
+        if (!AutoPublish || !AreAllPartsReady)
+        {
+            return Result.Success();
+        }
+
+        return Publish();
     }
 }

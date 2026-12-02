@@ -38,23 +38,41 @@ public static class VideoProcessingCompletedHandler
 
         // No notification is needed for an already active lesson.
         if (lesson.Status == LessonStatus.Active)
+        {
             return null;
+        }
 
         if (lesson.Sections.Count == 0 || !lesson.Sections.All(s => s.IsReady))
+        {
             return null;
+        }
 
-        var notification = Notification.Create(
-            lesson.TeacherId.Value,
-            NotificationType.VideoProcessingCompleted,
-            "Lesson processing completed",
-            $"All videos in your lesson '{lesson.Title}' have been processed successfully. Your lesson is ready.",
-            lesson.TeacherId
+        var notifications = new List<Notification>();
+
+        notifications.Add(
+            Notification.Create(
+                lesson.TeacherId.Value,
+                NotificationType.VideoProcessingCompleted,
+                "Lesson processing completed",
+                $"All videos in your lesson '{lesson.Title}' have been processed successfully. Your lesson is ready.",
+                lesson.TeacherId
+            )
         );
 
-        unitOfWork.GetOrCreateRepository<Notification, Guid>()?.Add(notification);
+        if (lesson.AutoPublish && lesson.AreAllPartsReady)
+        {
+            var result = lesson.Publish();
+
+            if (!result.IsSuccess)
+            {
+                lesson.MarkPublishFailed();
+            }
+        }
+
+        unitOfWork.GetOrCreateRepository<Notification, Guid>()?.AddRange(notifications);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new DeliverNotificationsRequest([notification.Id]);
+        return new DeliverNotificationsRequest([.. notifications.Select(n => n.Id)]);
     }
 }

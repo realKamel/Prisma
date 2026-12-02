@@ -36,7 +36,10 @@ public class ToggleLessonStatusCommandHandler(
 
         if (lesson.Status == LessonStatus.Hidden)
         {
-            lesson.PublishLesson();
+            var publishResult = lesson.Publish();
+
+            if (!publishResult.IsSuccess)
+                return publishResult.Map();
         }
         //TODO:we can use this
         // else

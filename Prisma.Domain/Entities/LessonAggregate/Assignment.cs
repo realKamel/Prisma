@@ -1,6 +1,5 @@
 using Ardalis.Result;
 using Prisma.Domain.Aggregates.FileObjectAggregate;
-using Prisma.Domain.Aggregates.ObjectLibraryAggregate;
 using Prisma.Domain.Common;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
@@ -25,6 +24,9 @@ public sealed class Assignment : BaseEntity
 
     public FileObject FileObject { get; set; }
     public Guid FileObjectId { get; private set; }
+
+    /// FileObject must be loaded before accessing IsReady.
+    public bool IsReady => FileObject.FileStatus.CanBeDownloaded;
 
     public Assignment() { } // ef core
 
@@ -63,5 +65,6 @@ public sealed class Assignment : BaseEntity
     internal void AttachTo(Lesson lesson)
     {
         Lesson = lesson;
+        LessonId = lesson.Id;
     }
 }

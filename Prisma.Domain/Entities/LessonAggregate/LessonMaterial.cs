@@ -14,6 +14,10 @@ public sealed class LessonMaterial : BaseEntity
     // public string DownloadUrl { get; set; } = string.Empty;
     public FileObject FileObject { get; set; }
     public Guid FileObjectId { get; set; }
+
+    /// FileObject must be loaded before accessing IsReady
+    public bool IsReady => FileObject.FileStatus.CanBeDownloaded;
+
     public int LessonId { get; set; }
     public Lesson Lesson { get; set; }
 

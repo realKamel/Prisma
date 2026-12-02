@@ -15,6 +15,9 @@ public sealed class Section : BaseEntity
     public int LessonId { get; set; }
     public Lesson Lesson { get; set; } = null!;
 
+    /// FileObject must be loaded before accessing IsReady.
+    public bool IsReady => Video?.Status == VideoStatus.Finished;
+
     public string? Transcript { get; set; }
     public string? TranscriptSummary { get; set; }
     public int SortOrder { get; set; }

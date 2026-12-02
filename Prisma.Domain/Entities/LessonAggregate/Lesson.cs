@@ -70,6 +70,11 @@ public sealed class Lesson : BaseEntity
     public int? PrerequisiteId { get; set; }
     public Lesson? Prerequisite { get; set; }
 
+    public bool AreAllPartsReady =>
+        Sections.All(x => x.IsReady)
+        && (AssignmentId is null || Assignment.IsReady)
+        && LessonMaterials.All(x => x.IsReady);
+
     //TODO:complete the impl
 
     private Lesson() { }
@@ -196,12 +201,6 @@ public sealed class Lesson : BaseEntity
         return Result.Success(lesson);
     }
 
-    public void PublishLesson()
-    {
-        Status = LessonStatus.Active;
-        AddDomainEvent(new LessonPublishedDomainEvent(Id));
-    }
-
     public void AddAssignment(Assignment assignment)
     {
         Assignment = assignment;
@@ -292,5 +291,26 @@ public sealed class Lesson : BaseEntity
     public void SetCover(Guid fileObjectId)
     {
         ImageFileObjectId = fileObjectId;
+    }
+
+    public Result Publish()
+    {
+        if (!AreAllPartsReady)
+        {
+            return Result.Invalid(
+                new ValidationError("Lesson", "All lesson files must be ready before publishing.")
+            );
+        }
+
+        if (Status == LessonStatus.Active)
+        {
+            return Result.Success();
+        }
+
+        Status = LessonStatus.Active;
+
+        AddDomainEvent(new LessonPublishedDomainEvent(Id));
+
+        return Result.Success();
     }
 }

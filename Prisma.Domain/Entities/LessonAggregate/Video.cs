@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Prisma.Domain.Aggregates.VideoLibraryAggregate;
+using Prisma.Domain.Aggregates.VideoLibraryAggregate.Events;
 using Prisma.Domain.Common;
 using Prisma.Domain.DomainEvents.Videos;
 using Prisma.Domain.Errors;
@@ -170,6 +171,7 @@ public sealed class Video : BaseEntity
         Uri? thumbnailUrl = null
     )
     {
+        AddDomainEvent(new VideoProcessingCompletedEvent(Id, SectionId));
         return TransitionTo(
             VideoStatus.Finished,
             occurredAt,

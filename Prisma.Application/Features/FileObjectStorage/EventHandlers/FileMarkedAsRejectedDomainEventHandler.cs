@@ -12,13 +12,11 @@ public static class FileMarkedAsRejectedDomainEventHandler
 {
     public static async Task<DeliverNotificationsRequest> Handle(
         FileMarkedAsRejectedDomainEvent message,
-        INotificationHubService notificationHubService,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(message);
-        ArgumentNullException.ThrowIfNull(notificationHubService);
         ArgumentNullException.ThrowIfNull(unitOfWork);
 
         var fileObjectRepository = unitOfWork.GetOrCreateRepository<FileObject, Guid>();

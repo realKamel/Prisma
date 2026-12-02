@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Prisma.Domain.Aggregates.FileObjectAggregate;
+using Prisma.Domain.Aggregates.FileObjectAggregate.Events;
 using Prisma.Domain.Common;
 using Prisma.Domain.DomainEvents.LessonEvents;
 using Prisma.Domain.Entities.EnrollmentAggregate;
@@ -250,9 +251,7 @@ public sealed class Lesson : BaseEntity
         if (AssignmentId is null)
             return;
 
-        var assignmentId = AssignmentId.Value;
-
-        AddDomainEvent(new LessonAssignmentRemoved(assignmentId, Assignment.FileObjectId));
+        AddDomainEvent(new FileObjectDeattached(Assignment.FileObjectId));
 
         Assignment = null;
         AssignmentId = null;
@@ -281,7 +280,7 @@ public sealed class Lesson : BaseEntity
         if (materialToDelete is null)
             return Result.Success();
 
-        AddDomainEvent(new LessonMaterialRemovedDomainEvent(materialToDelete.FileObjectId));
+        AddDomainEvent(new FileObjectDeattached(materialToDelete.FileObjectId));
 
         LessonMaterials.Remove(materialToDelete);
 

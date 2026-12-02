@@ -5,10 +5,10 @@ using Prisma.Application.Common.Constants;
 
 namespace Prisma.Application.Features.AcademicYears.Commands.AttachTeacherToAcademicYear;
 
-public record AttachTeacherToAcademicYearCommand(int AcademicYearId, Guid? TeacherId)
+public sealed record AttachTeacherToAcademicYearCommand(int AcademicYearId, Guid? TeacherId)
     : ICommand<Result>,
         IAuthorizableRequest
 {
     public IReadOnlyList<string> RequiredRoles { get; } = [AppRoles.Teacher, AppRoles.Admin];
-    public IReadOnlyList<string> RequiredPermissions { get; }
+    public IReadOnlyList<string> RequiredPermissions { get; } = [];
 }

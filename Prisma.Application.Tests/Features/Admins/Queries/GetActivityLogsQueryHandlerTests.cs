@@ -2,8 +2,7 @@ using System.Text.Json;
 using FluentAssertions;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Features.ActivityLogs.Queries.GetActivityLogsQuery;
+using Prisma.Application.Features.ActivityLogs.Queries.GetActivityLogs;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Admins;
@@ -14,9 +13,11 @@ public class GetActivityLogsQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IIdentityService _userManager = Substitute.For<IIdentityService>();
+
     private readonly IRepository<AuditLog, long> _auditLogRepository = Substitute.For<
         IRepository<AuditLog, long>
     >();
+
     private readonly GetActivityLogsQueryHandler _sut;
 
     public GetActivityLogsQueryHandlerTests()

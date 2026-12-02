@@ -1,23 +1,24 @@
 using System.Text.Json;
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Admins;
 
-namespace Prisma.Application.Features.ActivityLogs.Queries.GetActivityLogsQuery;
+namespace Prisma.Application.Features.ActivityLogs.Queries.GetActivityLogs;
 
-public class GetActivityLogsQueryHandler(IUnitOfWork _unitOfWork, IIdentityService _userManager)
-    : IRequestHandler<GetActivityLogsQuery, Result<ActivityLogResponseDto>>
+public sealed class GetActivityLogsQueryHandler(
+    IUnitOfWork unitOfWork,
+    IIdentityService userManager
+) : IQueryHandler<GetActivityLogsQuery, Result<ActivityLogResponseDto>>
 {
     public async Task<Result<ActivityLogResponseDto>> Handle(
         GetActivityLogsQuery request,
         CancellationToken cancellationToken
     )
     {
-        var auditLogRepository = _unitOfWork.GetOrCreateRepository<AuditLog, long>();
+        var auditLogRepository = unitOfWork.GetOrCreateRepository<AuditLog, long>();
 
         var spec = new ActivityLogsFilterSpec(request.Skip, request.Take + 1);
         var logs = await auditLogRepository.ListAsync(spec, cancellationToken);
@@ -37,10 +38,10 @@ public class GetActivityLogsQueryHandler(IUnitOfWork _unitOfWork, IIdentityServi
                 && !log.UserEmail.StartsWith("system", StringComparison.OrdinalIgnoreCase)
             )
             {
-                var user = await _userManager.FindByEmailAsync(log.UserEmail);
+                var user = await userManager.FindByEmailAsync(log.UserEmail);
                 if (user != null)
                 {
-                    var roles = await _userManager.GetRolesAsync(user);
+                    var roles = await userManager.GetRolesAsync(user);
                     var primaryRole = roles.FirstOrDefault();
 
                     if (!string.IsNullOrEmpty(primaryRole))

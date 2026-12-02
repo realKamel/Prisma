@@ -1,22 +1,22 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Admins;
 
-namespace Prisma.Application.Features.ActivityLogs.Queries.GetAdminActivitiesQuery;
+namespace Prisma.Application.Features.ActivityLogs.Queries.GetAdminActivities;
 
-public class GetAdminActivitiesQueryHandler(IUnitOfWork _unitOfWork)
-    : IRequestHandler<GetAdminActivitiesQuery, Result<List<AdminActivityDto>>>
+public class GetAdminActivitiesQueryHandler(IUnitOfWork unitOfWork)
+    : IQueryHandler<GetAdminActivitiesQuery, Result<List<AdminActivityDto>>>
 {
     public async Task<Result<List<AdminActivityDto>>> Handle(
         GetAdminActivitiesQuery request,
         CancellationToken cancellationToken
     )
     {
-        var enrollmentRepo = _unitOfWork.GetOrCreateRepository<Enrollment, int>();
-        var paymentRepo = _unitOfWork.GetOrCreateRepository<Payment, int>();
+        var enrollmentRepo = unitOfWork.GetOrCreateRepository<Enrollment, int>();
+        var paymentRepo = unitOfWork.GetOrCreateRepository<Payment, int>();
 
         var rawActivities = new List<(DateTimeOffset TimeStamp, AdminActivityDto Activity)>();
 

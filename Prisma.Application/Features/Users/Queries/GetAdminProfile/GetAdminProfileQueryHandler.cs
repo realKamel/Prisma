@@ -1,6 +1,6 @@
 using Ardalis.Result;
 using MediatR;
-using Prisma.Application.Features.ActivityLogs.Queries.GetAdminActivitiesQuery;
+using Prisma.Application.Features.ActivityLogs.Queries.GetAdminActivities;
 using Prisma.Application.Features.ActivityLogs.Queries.GetAdminStats;
 using Prisma.Application.Features.Users.Dtos;
 using Prisma.Domain.Interfaces;
@@ -8,7 +8,7 @@ using Prisma.Domain.Specifications.Admins;
 
 namespace Prisma.Application.Features.Users.Queries.GetAdminProfile;
 
-public class GetAdminProfileQueryHandler(IUnitOfWork unitOfWork, ISender mediator)
+public sealed class GetAdminProfileQueryHandler(IUnitOfWork unitOfWork, ISender mediator)
     : IRequestHandler<GetAdminProfileQuery, Result<RoleProfileDto>>
 {
     public async Task<Result<RoleProfileDto>> Handle(

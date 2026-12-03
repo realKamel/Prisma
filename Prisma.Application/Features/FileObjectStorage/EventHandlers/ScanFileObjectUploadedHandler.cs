@@ -15,7 +15,7 @@ public static partial class ScanFileObjectUploadedHandler
 {
     public static async Task Handle(
         FileObjectUploaded message,
-        IStorageObjectService storage,
+        IStorageService storage,
         IFileScanner scanner,
         IUnitOfWork unitOfWork,
         ILogger logger,

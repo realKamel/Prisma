@@ -10,6 +10,7 @@ public sealed class LessonByPublicId : Specification<Lesson>
         Query
             .Where(l => l.PublicId == lessonId)
             .Include(x => x.Sections)
+                .ThenInclude(s => s.Video)
             .Include(l => l.Assignment)
                 .ThenInclude(a => a.FileObject)
             .Include(x => x.LessonMaterials)

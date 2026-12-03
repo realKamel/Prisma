@@ -12,6 +12,7 @@ using Prisma.Application.Features.Lessons.Commands.AddLesson;
 using Prisma.Application.Features.Lessons.Commands.AddLessonCover;
 using Prisma.Application.Features.Lessons.Commands.AddLessonMaterial;
 using Prisma.Application.Features.Lessons.Commands.AttachLessonAssignment;
+using Prisma.Application.Features.Lessons.Commands.ConfirmAssignmentUploaded;
 using Prisma.Application.Features.Lessons.Commands.ConfirmMaterialUploaded;
 using Prisma.Application.Features.Lessons.Commands.CreateLessonDetailsCommand;
 using Prisma.Application.Features.Lessons.Commands.CreateLessonSection;
@@ -19,10 +20,12 @@ using Prisma.Application.Features.Lessons.Commands.DeattachLessonAssignment;
 using Prisma.Application.Features.Lessons.Commands.DeleteLessonCommand;
 using Prisma.Application.Features.Lessons.Commands.DeleteLessonMaterial;
 using Prisma.Application.Features.Lessons.Commands.PublishLesson;
+using Prisma.Application.Features.Lessons.Commands.RemoveSection;
 using Prisma.Application.Features.Lessons.Commands.RenewSectionUploadLink;
 using Prisma.Application.Features.Lessons.Commands.SaveLesson;
 using Prisma.Application.Features.Lessons.Commands.ToggleLessonStatus;
 using Prisma.Application.Features.Lessons.Commands.UpdateLesson;
+using Prisma.Application.Features.Lessons.Commands.UpdateLessonInfo;
 using Prisma.Application.Features.Lessons.Commands.UploadLessonMaterials;
 using Prisma.Application.Features.Lessons.Queries.GetLessonDetails;
 using Prisma.Application.Features.Lessons.Queries.GetLessonEditorDetails;
@@ -195,19 +198,14 @@ public sealed class LessonsController(IMediator mediator) : ApiController
     [HttpDelete("{id:guid}/sections/{sectionId:guid}")]
     [Idempotent]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
-    public async Task<Result<RenewSectionUploadLinkResponse>> RemoveSection(
+    public async Task<Result> RemoveSection(
         [FromRoute] Guid id,
         [FromRoute] Guid sectionId,
-        [FromBody] RenewSectionUploadLinkRequest request,
         CancellationToken cancellationToken
     )
     {
         return await mediator.Send(
-            new RenewSectionUploadLinkCommand(
-                LessonId: id,
-                SectionId: sectionId,
-                VideoId: request.VideoId
-            ),
+            new RemoveSectionCommand(LessonId: id, SectionId: sectionId),
             cancellationToken
         );
     }
@@ -459,5 +457,40 @@ public sealed class LessonsController(IMediator mediator) : ApiController
     )
     {
         return await mediator.Send(new PublishLessonCommand(lessonId), cancellationToken);
+    }
+
+    [HttpPatch("{lessonId:guid}/assignment/confirm-uploaded")]
+    [ExpectedFailures(
+        ResultStatus.CriticalError,
+        ResultStatus.Error,
+        ResultStatus.Unauthorized,
+        ResultStatus.Invalid
+    )]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<Result> ConfirmAssignmentUploaded(
+        [FromRoute] Guid lessonId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(new ConfirmAssignmentUploaded(lessonId), cancellationToken);
+    }
+
+    [HttpPut("{lessonId:guid}")]
+    [Idempotent]
+    [ExpectedFailures(
+        ResultStatus.CriticalError,
+        ResultStatus.Error,
+        ResultStatus.Unauthorized,
+        ResultStatus.Forbidden,
+        ResultStatus.Invalid
+    )]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<Result> UpdateLessonInfo(
+        [FromRoute] Guid lessonId,
+        [FromBody] UpdateLessonInfoCommand command,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(command with { LessonId = lessonId }, cancellationToken);
     }
 }

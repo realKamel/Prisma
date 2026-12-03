@@ -112,7 +112,7 @@ public class Teacher : User
             IsBlocked = false,
             IsOnline = false,
         };
-        teacher.AddDomainEvent(new TeacherCreatedEvent(teacher.Id));
+        teacher.AddDomainEvent(new TeacherCreatedDomainEvent(teacher.Id));
         return Result.Success(teacher);
     }
 

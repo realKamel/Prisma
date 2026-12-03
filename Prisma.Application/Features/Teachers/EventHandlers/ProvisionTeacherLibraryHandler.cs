@@ -1,8 +1,7 @@
-using Prisma.Application.Abstractions.Encryption;
 using Prisma.Application.Abstractions.VideoServices;
+using Prisma.Application.Features.Teachers.Messages;
 using Prisma.Domain.Aggregates.VideoLibraryAggregate;
 using Prisma.Domain.DomainEvents;
-using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.VideoLibrarySpecs;
 
@@ -10,15 +9,14 @@ namespace Prisma.Application.Features.Teachers.EventHandlers;
 
 public static class ProvisionTeacherLibraryHandler
 {
-    public static async Task Handle(
-        TeacherCreatedEvent message,
+    public static async Task<WorkspaceVideoProviderCredentialsConfigured?> Handle(
+        TeacherCreatedDomainEvent message,
         IUnitOfWork unitOfWork,
         IVideoLibraryService videoLibraryService,
         CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(message);
-        // ArgumentNullException.ThrowIfNull(secretCipher);
         ArgumentNullException.ThrowIfNull(unitOfWork);
         ArgumentNullException.ThrowIfNull(videoLibraryService);
 
@@ -38,50 +36,38 @@ public static class ProvisionTeacherLibraryHandler
 
         if (library.Status.IsReady)
         {
-            return;
+            return null;
         }
 
-        if (library.ProviderLibraryId is null)
+        if (library.ProviderLibraryId is not null)
         {
-            var result = await videoLibraryService.CreateLibrary(
-                VideoLibrary.GenerateLibraryName(message.TeacherId),
-                EncodingTier.Free,
-                enabledResolutions: "480p,720p,1080p",
-                cancellationToken: cancellationToken
-            );
-
-            if (!result.IsSuccess)
-            {
-                throw new InvalidOperationException(
-                    $"Failed to create video library for teacher {message.TeacherId}."
-                );
-            }
-
-            var config = result.Value;
-
-            library.ConfigureProviderCredentials(
-                config.ExternalLibraryId,
-                config.ApiKey,
-                config.ReadOnlyApiKey
-            );
-
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return new WorkspaceVideoProviderCredentialsConfigured(library.Id);
         }
 
-        var webhookResult = await videoLibraryService.ConfigureWebhookAsync(
-            library.ProviderLibraryId!.Value,
-            cancellationToken
+        var result = await videoLibraryService.CreateLibrary(
+            VideoLibrary.GenerateLibraryName(message.TeacherId),
+            EncodingTier.Free,
+            enabledResolutions: "480p,720p,1080p",
+            cancellationToken: cancellationToken
         );
 
-        if (!webhookResult.IsSuccess)
+        if (!result.IsSuccess)
         {
             throw new InvalidOperationException(
-                $"Failed to configure webhook for teacher {message.TeacherId}."
+                $"Failed to create video library for teacher {message.TeacherId}."
             );
         }
 
-        library.MarkAsActive();
+        var config = result.Value;
+
+        library.ConfigureProviderCredentials(
+            config.ExternalLibraryId,
+            config.ApiKey,
+            config.ReadOnlyApiKey
+        );
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new WorkspaceVideoProviderCredentialsConfigured(library.Id);
     }
 }

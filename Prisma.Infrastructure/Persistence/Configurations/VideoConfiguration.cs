@@ -11,6 +11,8 @@ internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
     {
         builder.HasKey(x => x.Id);
 
+        builder.Property(x => x.Id).ValueGeneratedNever();
+
         builder.HasIndex(x => x.ProviderVideoId).IsUnique().HasFilter("\"IsDeleted\" = false");
 
         builder.HasIndex(x => new { x.ProviderVideoLibraryId, x.ProviderVideoId }).IsUnique();

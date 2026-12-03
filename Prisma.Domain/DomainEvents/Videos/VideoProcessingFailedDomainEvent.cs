@@ -5,7 +5,7 @@ namespace Prisma.Domain.DomainEvents.Videos;
 
 public sealed record VideoProcessingFailedDomainEvent(
     Guid EventId,
-    int VideoId,
+    Guid VideoId,
     Guid ProviderVideoId,
     long ProviderVideoLibraryId,
     VideoStatus FailureStatus,

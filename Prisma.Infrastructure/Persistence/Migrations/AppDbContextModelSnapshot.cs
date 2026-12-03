@@ -1357,8 +1357,8 @@ namespace Prisma.Infrastructure.Persistence.Migrations
                     b.Property<string>("UploadId")
                         .HasColumnType("text");
 
-                    b.Property<int?>("VideoId")
-                        .HasColumnType("integer");
+                    b.Property<Guid?>("VideoId")
+                        .HasColumnType("uuid");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "TimeDuration", "Prisma.Domain.Entities.LessonAggregate.Section.TimeDuration#TimeDuration", b1 =>
                         {
@@ -1433,11 +1433,8 @@ namespace Prisma.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Prisma.Domain.Entities.LessonAggregate.Video", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset?>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

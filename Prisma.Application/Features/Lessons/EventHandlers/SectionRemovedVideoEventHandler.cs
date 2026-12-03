@@ -17,7 +17,7 @@ internal static class SectionRemovedVideoEventHandler
         CancellationToken cancellationToken
     )
     {
-        var videoRepository = unitOfWork.GetOrCreateRepository<Video, int>();
+        var videoRepository = unitOfWork.GetOrCreateRepository<Video, Guid>();
 
         var spec = new VideoByIdWithVideoLibrary(message.VideoId, asNoTracking: false);
 
@@ -27,8 +27,6 @@ internal static class SectionRemovedVideoEventHandler
         {
             return;
         }
-
-        // var decryptedApiKey = secretCipher.Decrypt(video.VideoLibrary.LibraryApiKey);
 
         var result = await videoStreamServices.DeleteVideoAsync(
             libraryId: video.ProviderVideoLibraryId,

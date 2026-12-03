@@ -7,7 +7,7 @@ namespace Prisma.Domain.Specifications.VideoSpecs;
 public sealed class VideoByIdWithProjection<TResult> : Specification<Video, TResult>
 {
     public VideoByIdWithProjection(
-        int videoId,
+        Guid videoId,
         Expression<Func<Video, TResult>> expression,
         bool tracking = false
     )
@@ -26,7 +26,7 @@ public sealed class VideoByIdWithProjection<TResult> : Specification<Video, TRes
 
 public sealed class VideoByIdWithVideoLibrary : Specification<Video>
 {
-    public VideoByIdWithVideoLibrary(int videoId, bool asNoTracking = true)
+    public VideoByIdWithVideoLibrary(Guid videoId, bool asNoTracking = true)
     {
         Query.Where(x => x.Id == videoId).Include(x => x.VideoLibrary);
 

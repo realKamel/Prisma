@@ -8,7 +8,7 @@ using Prisma.Domain.ValueObjects.ContentDomain;
 
 namespace Prisma.Domain.Entities.LessonAggregate;
 
-public sealed class Video : BaseEntity
+public sealed class Video : BaseEntity<Guid>
 {
     private Video() { }
 

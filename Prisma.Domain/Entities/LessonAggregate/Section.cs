@@ -35,7 +35,7 @@ public sealed class Section : BaseEntity
     public string? PlaybackId { get; set; }
 
     public Video? Video { get; set; }
-    public int? VideoId { get; set; }
+    public Guid? VideoId { get; set; }
 
     //TODO: this must be private
     public Section() { } // EF Core
@@ -87,9 +87,8 @@ public sealed class Section : BaseEntity
         return Result<Section>.Success(section);
     }
 
-    public void AttachVideo(int videoId)
+    public void AttachVideo(Guid videoId)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(videoId);
         VideoId = videoId;
     }
 

@@ -29,7 +29,7 @@ public sealed partial class ProcessBunnyWebhookCommandHandler(
             MissingTimestamp(logger, request.VideoGuid, request.EventId);
         }
 
-        var videoRepository = unitOfWork.GetOrCreateRepository<Video, int>();
+        var videoRepository = unitOfWork.GetOrCreateRepository<Video, Guid>();
 
         var video = await videoRepository.FirstOrDefaultAsync(
             new VideoByProviderId(request.VideoLibraryId, request.VideoGuid),

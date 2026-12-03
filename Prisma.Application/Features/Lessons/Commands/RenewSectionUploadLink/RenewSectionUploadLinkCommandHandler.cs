@@ -71,7 +71,7 @@ internal sealed class RenewSectionUploadLinkCommandHandler(
 
         if (!sectionInfo.VideoId.HasValue)
         {
-            var videoRepository = unitOfWork.GetOrCreateRepository<Video, int>();
+            var videoRepository = unitOfWork.GetOrCreateRepository<Video, Guid>();
 
             var createdVideoResult = await videoStreamServices.CreateVideoAsync(
                 providerLibraryId,

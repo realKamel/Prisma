@@ -24,7 +24,7 @@ public interface IBunnyStreamVideosApi
     Task<GetVideoResponse> GetVideo(
         [AliasAs("libraryId")] long libraryId,
         [AliasAs("videoId")] string videoId,
-        [Header("Authorization")] string libraryApiKey,
+        [Header("AccessKey")] string libraryApiKey,
         CancellationToken cancellationToken
     );
 
@@ -42,7 +42,7 @@ public interface IBunnyStreamVideosApi
     [Post("/library/{libraryId}/videos")]
     Task<CreateVideoResponse> CreateVideo(
         [AliasAs("libraryId")] long libraryId,
-        [Header("Authorization")] string libraryApiKey,
+        [Header("AccessKey")] string libraryApiKey,
         [Body] CreateVideoRequest model,
         CancellationToken cancellationToken
     );
@@ -61,7 +61,7 @@ public interface IBunnyStreamVideosApi
     Task<BunnyStreamGeneralResponse> UpdateVideo(
         [AliasAs("libraryId")] long libraryId,
         [AliasAs("videoId")] string videoId,
-        [Header("Authorization")] string libraryApiKey,
+        [Header("AccessKey")] string libraryApiKey,
         [Body] UpdateVideoRequest model,
         CancellationToken cancellationToken
     );
@@ -84,7 +84,7 @@ public interface IBunnyStreamVideosApi
     Task<BunnyStreamGeneralResponse> DeleteVideo(
         [AliasAs("libraryId")] long libraryId,
         [AliasAs("videoId")] string videoId,
-        [Header("Authorization")] string libraryApiKey,
+        [Header("AccessKey")] string libraryApiKey,
         CancellationToken cancellationToken
     );
 
@@ -105,7 +105,7 @@ public interface IBunnyStreamVideosApi
     [Get("/library/{libraryId}/videos")]
     Task<GetVideosResponse> ListVideos(
         [AliasAs("libraryId")] long libraryId,
-        [Header("Authorization")] string libraryApiKey,
+        [Header("AccessKey")] string libraryApiKey,
         [Query] int? page = null,
         [Query] int? itemsPerPage = null,
         [Query] string? search = null,
@@ -128,7 +128,7 @@ public interface IBunnyStreamVideosApi
     Task<GetVideoStorageSizeInfoResponse> GetVideoStorageSize(
         [AliasAs("libraryId")] long libraryId,
         [AliasAs("videoId")] string videoId,
-        [Header("Authorization")] string libraryApiKey,
+        [Header("AccessKey")] string libraryApiKey,
         CancellationToken cancellationToken
     );
 
@@ -160,7 +160,7 @@ public interface IBunnyStreamVideosApi
     Task<CleanUpUnconfiguredResolutionsResponse> CleanupVideoResolutions(
         [AliasAs("libraryId")] long libraryId,
         [AliasAs("videoId")] string videoId,
-        [Header("Authorization")] string libraryApiKey,
+        [Header("AccessKey")] string libraryApiKey,
         [Query] string? resolutionsToDelete = null,
         [Query] bool? deleteNonConfiguredResolutions = null,
         [Query] bool? allResolutions = null,

@@ -85,6 +85,12 @@ public static partial class DependenciesInjection
             .GetSection(BunnyDotNetOptions.SectionName)
             .Get<BunnyDotNetOptions>();
 
+        services
+            .AddOptions<BunnyDotNetOptions>()
+            .Bind(configuration.GetSection(BunnyDotNetOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         ArgumentNullException.ThrowIfNull(bunnyOptions);
         ArgumentException.ThrowIfNullOrWhiteSpace(bunnyOptions.ApiKey, nameof(bunnyOptions.ApiKey));
         ArgumentException.ThrowIfNullOrWhiteSpace(

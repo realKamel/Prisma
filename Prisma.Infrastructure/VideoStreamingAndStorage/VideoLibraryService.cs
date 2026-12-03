@@ -48,7 +48,7 @@ public sealed class VideoLibraryService(
         string name,
         EncodingTier encodingTier,
         string enabledResolutions,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken = default
     )
     {
         ExternalServices.BunnyApi.Core.AddVideoLibrary.EncodingTier? mappedEncodingTier =
@@ -109,7 +109,7 @@ public sealed class VideoLibraryService(
     /// </exception>
     public async Task<Result> ConfigureWebhookAsync(
         long providerLibraryId,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken = default
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(providerLibraryId);
@@ -117,8 +117,13 @@ public sealed class VideoLibraryService(
         // validate the composed URL, not the raw path fragment.
         // Backend(path) returns Uri already (see ApplicationUrlsOptions)
         // the factory throws if the composition is invalid. We only need to assert the scheme.
+
+        //a fallback till figuring out what happens
+        var endpoint =
+            bunnyOptions.Value?.LibraryStreamWebhookPath ?? "/api/v1/webhooks/bunny/stream";
+
         var url = appUrls.Value.Backend(
-            bunnyOptions.Value.LibraryStreamWebhookPath,
+            endpoint,
             providerLibraryId.ToString("G", CultureInfo.InvariantCulture)
         );
 

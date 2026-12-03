@@ -1,11 +1,14 @@
+using System.Diagnostics;
 using ClamClient.Net.Configuration;
 using ClamClient.Net.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Prisma.Application.Abstractions.Email;
 using Prisma.Application.Abstractions.Security;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Abstractions.VideoServices;
+using Prisma.Application.Common.Options;
 using Prisma.Infrastructure.Email;
 using Prisma.Infrastructure.ExternalServices.BunnyApi;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Core;
@@ -98,7 +101,7 @@ public static partial class DependenciesInjection
             .ConfigureHttpClient(c =>
             {
                 c.BaseAddress = new Uri(bunnyOptions.CoreBaseUrl);
-                c.DefaultRequestHeaders.Add("Authorization", bunnyOptions.ApiKey);
+                c.DefaultRequestHeaders.Add("AccessKey", bunnyOptions.ApiKey);
             })
             .AddStandardResilienceHandler();
 
@@ -107,7 +110,6 @@ public static partial class DependenciesInjection
             .ConfigureHttpClient(c =>
             {
                 c.BaseAddress = new Uri(bunnyOptions.StreamBaseUrl);
-                // c.DefaultRequestHeaders.Add("Authorization", bunnyOptions.ApiKey);
             })
             .AddStandardResilienceHandler();
 
@@ -116,7 +118,7 @@ public static partial class DependenciesInjection
             .ConfigureHttpClient(c =>
             {
                 c.BaseAddress = new Uri(bunnyOptions.CoreBaseUrl);
-                c.DefaultRequestHeaders.Add("Authorization", bunnyOptions.ApiKey);
+                c.DefaultRequestHeaders.Add("AccessKey", bunnyOptions.ApiKey);
             })
             .AddStandardResilienceHandler();
 

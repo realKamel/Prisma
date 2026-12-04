@@ -1,14 +1,15 @@
 using System.Diagnostics;
 using ClamClient.Net.Configuration;
 using ClamClient.Net.Extensions;
+using Microsoft.CodeAnalysis.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Prisma.Application.Abstractions.Email;
 using Prisma.Application.Abstractions.Security;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Abstractions.VideoServices;
-using Prisma.Application.Common.Options;
 using Prisma.Infrastructure.Email;
 using Prisma.Infrastructure.ExternalServices.BunnyApi;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Core;
@@ -78,7 +79,8 @@ public static partial class DependenciesInjection
 
     private static void AddBunnyServices(
         this IServiceCollection services,
-        IConfiguration configuration
+        IConfiguration configuration,
+        IHostEnvironment hostEnvironment
     )
     {
         var bunnyOptions = configuration
@@ -92,15 +94,16 @@ public static partial class DependenciesInjection
             .ValidateOnStart();
 
         ArgumentNullException.ThrowIfNull(bunnyOptions);
-        ArgumentException.ThrowIfNullOrWhiteSpace(bunnyOptions.ApiKey, nameof(bunnyOptions.ApiKey));
-        ArgumentException.ThrowIfNullOrWhiteSpace(
-            bunnyOptions.ApiKey,
-            nameof(bunnyOptions.CoreBaseUrl)
-        );
-        ArgumentException.ThrowIfNullOrWhiteSpace(
-            bunnyOptions.ApiKey,
-            nameof(bunnyOptions.StreamBaseUrl)
-        );
+        ArgumentException.ThrowIfNullOrWhiteSpace(bunnyOptions.ApiKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(bunnyOptions.CoreBaseUrl);
+        ArgumentException.ThrowIfNullOrWhiteSpace(bunnyOptions.StreamBaseUrl);
+
+        if (hostEnvironment.IsDevelopment())
+        {
+            services.AddTransient<HttpLoggingHandler>();
+        }
+
+        // IBunnyCoreVideoLibraryApi
 
         services
             .AddRefitClient<IBunnyCoreVideoLibraryApi>()
@@ -109,16 +112,20 @@ public static partial class DependenciesInjection
                 c.BaseAddress = new Uri(bunnyOptions.CoreBaseUrl);
                 c.DefaultRequestHeaders.Add("AccessKey", bunnyOptions.ApiKey);
             })
+            .AddHttpDevelopmentLoggingMessageHandler<HttpLoggingHandler>(hostEnvironment)
             .AddStandardResilienceHandler();
 
+        //IBunnyStreamVideosApi
         services
             .AddRefitClient<IBunnyStreamVideosApi>()
             .ConfigureHttpClient(c =>
             {
                 c.BaseAddress = new Uri(bunnyOptions.StreamBaseUrl);
             })
+            .AddHttpDevelopmentLoggingMessageHandler<HttpLoggingHandler>(hostEnvironment)
             .AddStandardResilienceHandler();
 
+        // IBunnyCorePullZoneApi
         services
             .AddRefitClient<IBunnyCorePullZoneApi>()
             .ConfigureHttpClient(c =>
@@ -126,6 +133,7 @@ public static partial class DependenciesInjection
                 c.BaseAddress = new Uri(bunnyOptions.CoreBaseUrl);
                 c.DefaultRequestHeaders.Add("AccessKey", bunnyOptions.ApiKey);
             })
+            .AddHttpDevelopmentLoggingMessageHandler<HttpLoggingHandler>(hostEnvironment)
             .AddStandardResilienceHandler();
 
         services.AddScoped<IVideoStreamServices, VideoStreamServices>();
@@ -142,7 +150,7 @@ public static partial class DependenciesInjection
             .Get<ClamAvOptions>();
 
         ArgumentNullException.ThrowIfNull(clamAvOptions);
-        ArgumentException.ThrowIfNullOrWhiteSpace(clamAvOptions.Host, nameof(clamAvOptions.Host));
+        ArgumentException.ThrowIfNullOrWhiteSpace(clamAvOptions.Host);
 
         services.Configure<ClamAvOptions>(configuration.GetSection(ClamAvOptions.SectionName));
 

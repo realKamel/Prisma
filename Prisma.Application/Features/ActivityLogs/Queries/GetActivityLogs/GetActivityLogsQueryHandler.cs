@@ -20,11 +20,9 @@ public sealed class GetActivityLogsQueryHandler(
     {
         var auditLogRepository = unitOfWork.GetOrCreateRepository<AuditLog, long>();
 
-        var spec = new ActivityLogsFilterSpec(request.Skip, request.Take + 1);
-        var logs = await auditLogRepository.ListAsync(spec, cancellationToken);
-
-        bool hasMore = logs.Count > request.Take;
-        var pageLogs = hasMore ? logs.Take(request.Take).ToList() : logs.ToList();
+        var spec = new ActivityLogsFilterSpec(request.Skip, request.Take);
+        var pageLogs = await auditLogRepository.ListAsync(spec, cancellationToken);
+        var totalCount = await auditLogRepository.CountAsync(spec, cancellationToken);
 
         var eventItems = new List<ActivityEventDto>();
 
@@ -86,7 +84,7 @@ public sealed class GetActivityLogsQueryHandler(
         }
 
         return Result<ActivityLogResponseDto>.Success(
-            new ActivityLogResponseDto(statsDto, eventItems, hasMore)
+            new ActivityLogResponseDto(statsDto, eventItems, totalCount)
         );
     }
 

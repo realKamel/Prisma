@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Prisma.Infrastructure.ExternalServices.BunnyApi.Core.PullZoneApi.GetPullZone;
 
-public record GetPullZoneResponse
+public sealed record GetPullZoneResponse
 {
     [JsonPropertyName("Id")]
     public long Id { get; init; }

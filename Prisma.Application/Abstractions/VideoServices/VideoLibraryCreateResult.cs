@@ -4,5 +4,5 @@ public sealed record VideoLibraryCreateResult(
     long ExternalLibraryId,
     string ApiKey,
     string ReadOnlyApiKey,
-    string? WebhookUrl
+    long pullZoneProviderId
 );

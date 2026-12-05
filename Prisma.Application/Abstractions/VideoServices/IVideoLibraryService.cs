@@ -1,31 +1,30 @@
 using Ardalis.Result;
 using Prisma.Domain.Aggregates.VideoLibraryAggregate;
-using Prisma.Domain.Entities.UserAggregate;
 
 namespace Prisma.Application.Abstractions.VideoServices;
 
 /// <summary>
-/// Provides operations for managing video libraries on the external streaming provider (Bunny).
+/// Provides operations for creating and configuring video libraries through the external streaming provider.
 /// </summary>
 public interface IVideoLibraryService
 {
     /// <summary>
-    /// Creates a new video library on the external provider (Bunny) and returns its credentials.
+    /// Creates a video library on the external provider and returns its identifiers and credentials.
     /// </summary>
     /// <param name="name">The display name of the video library.</param>
     /// <param name="encodingTier">
-    /// The encoding tier for the library. <see cref="EncodingTier.Free"/> maps to the provider's
-    /// free tier; all other values map to the premium tier.
+    /// The encoding tier to apply. <see cref="EncodingTier.Free"/> selects the provider's free tier;
+    /// other values select the premium tier.
     /// </param>
     /// <param name="enabledResolutions">
-    /// The provider-formatted list of enabled resolutions (e.g. "480p,720p,1080p").
+    /// A comma-separated list of enabled video resolutions (e.g. <c>480p,720p,1080p</c>).
     /// </param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
-    /// A successful <see cref="Result{VideoLibraryCreateResult}"/> containing the provider library ID,
-    /// API keys, and webhook URL; or a failed result if the provider call fails.
+    /// A successful result containing the provider library ID, API credentials, and Pull Zone ID;
+    /// otherwise, a failed result describing the provider operation failure.
     /// </returns>
-    Task<Result<VideoLibraryCreateResult>> CreateLibrary(
+    Task<Result<VideoLibraryCreateResult>> CreateLibraryAsync(
         string name,
         EncodingTier encodingTier,
         string enabledResolutions,
@@ -33,22 +32,36 @@ public interface IVideoLibraryService
     );
 
     /// <summary>
-    /// Configures the webhook URL on an existing provider video library.
-    /// The webhook URL is read from <c>BunnyDotNetOptions.LibraryStreamWebhookUrl</c> and must be a valid HTTPS URL.
+    /// Configures the webhook URL for an existing video library.
+    /// The URL is obtained from <c>BunnyDotNetOptions.LibraryStreamWebhookUrl</c>
+    /// and must be an absolute HTTPS URL.
     /// </summary>
-    /// <param name="providerLibraryId">The provider's video library identifier. Must be greater than zero.</param>
+    /// <param name="providerLibraryId">The external provider's video library ID. Must be greater than zero.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
-    /// A successful <see cref="Result"/> if the webhook was configured; or a failed result if the provider call fails.
+    /// A successful result if the webhook is configured; otherwise, a failed result describing the provider operation failure.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when <paramref name="providerLibraryId"/> is zero or negative.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// Thrown when the configured webhook URL is missing, not absolute, or not HTTPS.
+    /// Thrown when the configured webhook URL is missing, is not an absolute URL, or does not use HTTPS.
     /// </exception>
     Task<Result> ConfigureWebhookAsync(
         long providerLibraryId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Retrieves the system CDN hostname associated with a provider Pull Zone.
+    /// </summary>
+    /// <param name="pullZoneId">The external provider's Pull Zone ID.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>
+    /// A successful result containing the CDN hostname; otherwise, a failed result describing the provider operation failure.
+    /// </returns>
+    Task<Result<string>> GetCdnHostnameAsync(
+        long pullZoneId,
         CancellationToken cancellationToken = default
     );
 }

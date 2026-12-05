@@ -57,6 +57,20 @@ public static class WorkspaceVideoProviderCredentialsConfiguredHandler
             );
         }
 
+        var cdnHostnameResult = await videoLibraryService.GetCdnHostnameAsync(
+            library.PullZoneProviderId.Value,
+            cancellationToken
+        );
+
+        if (!cdnHostnameResult.IsSuccess)
+        {
+            throw new InvalidOperationException(
+                $"Failed to configure cdnHostname for workspace/teacher {message.LibraryInternalId}"
+            );
+        }
+
+        library.ConfigureCdnHostname(cdnHostnameResult.Value);
+
         library.MarkAsActive();
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

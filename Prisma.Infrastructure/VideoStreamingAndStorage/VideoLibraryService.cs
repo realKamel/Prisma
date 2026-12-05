@@ -14,6 +14,7 @@ namespace Prisma.Infrastructure.VideoStreamingAndStorage;
 
 public sealed class VideoLibraryService(
     IBunnyCoreVideoLibraryApi api,
+    IBunnyCorePullZoneApi pullZoneApi,
     IOptions<BunnyDotNetOptions> bunnyOptions,
     IOptions<ApplicationUrlsOptions> appUrls
 ) : IVideoLibraryService
@@ -44,7 +45,7 @@ public sealed class VideoLibraryService(
     /// <exception cref="HttpRequestException">
     /// Caught and translated into a failed <see cref="Result{VideoLibraryCreateResult}"/>; not rethrown.
     /// </exception>
-    public async Task<Result<VideoLibraryCreateResult>> CreateLibrary(
+    public async Task<Result<VideoLibraryCreateResult>> CreateLibraryAsync(
         string name,
         EncodingTier encodingTier,
         string enabledResolutions,
@@ -75,7 +76,7 @@ public sealed class VideoLibraryService(
                 result.Id,
                 result.ApiKey,
                 result.ReadOnlyApiKey,
-                result.WebhookUrl
+                result.PullZoneId
             );
         }
         catch (HttpRequestException httpRequestException)
@@ -147,6 +148,32 @@ public sealed class VideoLibraryService(
         {
             await api.UpdateVideoLibrary(providerLibraryId, request, cancellationToken);
             return Result.Success();
+        }
+        catch (HttpRequestException ex)
+        {
+            return ex.ToResult("Video Library Webhook");
+        }
+    }
+
+    public async Task<Result<string>> GetCdnHostnameAsync(
+        long pullZoneId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            var response = await pullZoneApi.GetPullZoneAsync(
+                pullZoneId,
+                cancellationToken: cancellationToken
+            );
+            var hostname = response.Hostnames?.FirstOrDefault(x => x.IsSystemHostname)?.Value;
+
+            if (string.IsNullOrWhiteSpace(hostname))
+            {
+                return Result.Error("System CDN hostname was not found.");
+            }
+
+            return Result.Success(hostname);
         }
         catch (HttpRequestException ex)
         {

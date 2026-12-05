@@ -44,7 +44,7 @@ public static class ProvisionTeacherLibraryHandler
             return new WorkspaceVideoProviderCredentialsConfigured(library.Id);
         }
 
-        var result = await videoLibraryService.CreateLibrary(
+        var result = await videoLibraryService.CreateLibraryAsync(
             VideoLibrary.GenerateLibraryName(message.TeacherId),
             EncodingTier.Free,
             enabledResolutions: "480p,720p,1080p",
@@ -63,7 +63,8 @@ public static class ProvisionTeacherLibraryHandler
         library.ConfigureProviderCredentials(
             config.ExternalLibraryId,
             config.ApiKey,
-            config.ReadOnlyApiKey
+            config.ReadOnlyApiKey,
+            config.pullZoneProviderId
         );
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

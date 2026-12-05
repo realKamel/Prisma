@@ -15,7 +15,7 @@ public interface IBunnyCorePullZoneApi
     /// <exception cref="ArgumentOutOfRangeException">Thrown if id is less than or equal to 0.</exception>
     /// <exception cref="ApiException">Thrown when the API returns an error status code (401, 404, 500).</exception>
     [Get("/pullzone/{id}")]
-    Task<GetPullZoneResponse> GetPullZone(
+    Task<GetPullZoneResponse> GetPullZoneAsync(
         [AliasAs("id")] long id,
         [Query] bool? includeCertificate = null,
         CancellationToken cancellationToken = default

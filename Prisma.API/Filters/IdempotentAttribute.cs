@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Claims;
 using Ardalis.Result;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -25,6 +27,8 @@ public sealed class IdempotentFilter(
     )
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(next);
+
         if (
             !context.HttpContext.Request.Headers.TryGetValue(HeaderName, out var rawKey)
             || string.IsNullOrWhiteSpace(rawKey)
@@ -35,79 +39,30 @@ public sealed class IdempotentFilter(
             context.Result = new BadRequestObjectResult(
                 new { error = $"Missing required header: {HeaderName}" }
             );
+
             return;
         }
 
-        string idempotencyKey = rawKey!;
+        var idempotencyKey = rawKey.ToString();
 
-        string cacheKey = $"idempotency:{idempotencyKey}";
+        var userId =
+            context.HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? context.HttpContext.User.FindFirstValue("sub")
+            ?? "anonymous";
 
-        bool isCacheHit = true;
+        var endpoint = context.ActionDescriptor.Id;
 
-        var cachedResponse = await _cache.GetOrSetAsync<CachedResponse?>(
-            cacheKey,
-            factory: async (_) =>
-            {
-                isCacheHit = false;
+        var cacheKey = $"idempotency:{userId}:{endpoint}:{idempotencyKey}";
 
-                logger.LogCacheMiss(idempotencyKey);
+        var cachingResult = await TryCaching(context, next, _cache, cacheKey, idempotencyKey);
 
-                var executedContext = await next();
-
-                if (executedContext.Result is ObjectResult objectResult)
-                {
-                    if (objectResult.Value is IResult result)
-                    {
-                        if (result.Status is ResultStatus.Ok or ResultStatus.Created)
-                        {
-                            logger.LogResponseCached(idempotencyKey, result.Status.ToString());
-                            return new CachedResponse
-                            {
-                                StatusCode = objectResult.StatusCode ?? StatusCodes.Status200OK,
-                                Body = objectResult.Value,
-                            };
-                        }
-
-                        logger.LogBypassingCache(idempotencyKey, result.Status.ToString());
-                    }
-                    else if (objectResult.StatusCode is >= 200 and < 300)
-                    {
-                        logger.LogResponseCached(
-                            idempotencyKey,
-                            objectResult.StatusCode.Value.ToString()
-                        );
-                        return new CachedResponse
-                        {
-                            StatusCode = objectResult.StatusCode ?? StatusCodes.Status200OK,
-                            Body = objectResult.Value,
-                        };
-                    }
-                }
-
-                return null;
-            },
-            options: new FusionCacheEntryOptions
-            {
-                Duration = TimeSpan.FromHours(24),
-
-                // Override global factory timeouts
-                FactorySoftTimeout = environment.IsDevelopment()
-                    ? TimeSpan.FromMinutes(5)
-                    : TimeSpan.FromSeconds(10),
-                FactoryHardTimeout = environment.IsDevelopment()
-                    ? TimeSpan.FromMinutes(10)
-                    : TimeSpan.FromMinutes(2),
-            },
-            token: context.HttpContext.RequestAborted
-        );
-
-        if (isCacheHit && cachedResponse is not null)
+        if (cachingResult is { IsCacheHit: true })
         {
             logger.LogCacheHit(idempotencyKey);
 
-            context.Result = new ObjectResult(cachedResponse.Body)
+            context.Result = new ObjectResult(cachingResult.Body)
             {
-                StatusCode = cachedResponse.StatusCode,
+                StatusCode = cachingResult.StatusCode,
             };
         }
     }
@@ -116,6 +71,90 @@ public sealed class IdempotentFilter(
     {
         public int StatusCode { get; init; }
         public object? Body { get; init; }
+        public bool IsCacheHit { get; init; }
+    }
+
+    private async Task<CachedResponse?> TryCaching(
+        ActionExecutingContext context,
+        ActionExecutionDelegate next,
+        IFusionCache cache,
+        string cacheKey,
+        string idempotencyKey
+    )
+    {
+        var factoryExecuted = false;
+
+        var cachingOptions = new FusionCacheEntryOptions
+        {
+            Duration = TimeSpan.FromHours(24),
+            FactorySoftTimeout = environment.IsDevelopment()
+                ? TimeSpan.FromMinutes(5)
+                : TimeSpan.FromSeconds(10),
+            FactoryHardTimeout = environment.IsDevelopment()
+                ? TimeSpan.FromMinutes(10)
+                : TimeSpan.FromMinutes(2),
+        };
+
+        return
+            await cache.GetOrSetAsync<CachedResponse?>(
+                cacheKey,
+                async _ =>
+                {
+                    factoryExecuted = true;
+
+                    logger.LogCacheMiss(idempotencyKey);
+
+                    var executedContext = await next();
+
+                    if (executedContext.Exception is not null && !executedContext.ExceptionHandled)
+                    {
+                        return null;
+                    }
+
+                    if (executedContext.Result is not ObjectResult objectResult)
+                    {
+                        return null;
+                    }
+
+                    var statusCode = objectResult.StatusCode ?? StatusCodes.Status200OK;
+
+                    var shouldCache = statusCode is >= 200 and < 300;
+
+                    if (objectResult.Value is IResult result)
+                    {
+                        shouldCache = result.Status is ResultStatus.Ok or ResultStatus.Created;
+                    }
+
+                    if (!shouldCache)
+                    {
+                        logger.LogBypassingCache(
+                            idempotencyKey,
+                            status: statusCode.ToString(CultureInfo.InvariantCulture)
+                        );
+
+                        return null;
+                    }
+
+                    logger.LogResponseCached(
+                        idempotencyKey,
+                        statusCode.ToString(CultureInfo.InvariantCulture)
+                    );
+
+                    return new CachedResponse
+                    {
+                        StatusCode = statusCode,
+                        Body = objectResult.Value,
+                    };
+                },
+                options: cachingOptions,
+                token: context.HttpContext.RequestAborted
+            )
+                is { } response
+            ? response with
+            {
+                IsCacheHit = !factoryExecuted,
+            }
+            : null;
     }
 }
 

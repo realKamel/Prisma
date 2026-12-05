@@ -9,7 +9,7 @@ public sealed record GetActivityLogsQuery(int Skip = 0, int Take = 20)
 public sealed record ActivityLogResponseDto(
     ActivityLogStatsDto? Stats,
     IList<ActivityEventDto> Events,
-    bool HasMore
+    int TotalCount
 );
 
 public sealed record ActivityLogStatsDto(

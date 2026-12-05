@@ -44,7 +44,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ISecret
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     public IQueryable<TEntity> Entity<TEntity, TKey>()
-        where TEntity : BaseEntity<TKey>
+        where TEntity : class, IEntity<TKey>
         where TKey : struct
     {
         return Set<TEntity>().AsNoTracking();

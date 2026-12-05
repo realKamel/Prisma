@@ -333,6 +333,9 @@ namespace Prisma.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CdnHostname")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset?>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -355,6 +358,9 @@ namespace Prisma.Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.Property<long?>("ProviderLibraryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("PullZoneProviderId")
                         .HasColumnType("bigint");
 
                     b.Property<string>("ReadOnlyApiKey")

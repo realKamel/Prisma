@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Prisma.Domain.Aggregates.VideoLibraryAggregate.Events;
 using Prisma.Domain.Common;
 using Prisma.Domain.Entities.LessonAggregate;
 
@@ -9,10 +10,12 @@ public sealed class VideoLibrary : BaseEntity
     private VideoLibrary() { }
 
     public long? ProviderLibraryId { get; private set; }
+    public long? PullZoneProviderId { get; private set; }
     public long TrafficUsage { get; private set; }
     public long StorageUsage { get; private set; }
     public string? LibraryApiKey { get; private set; }
     public string? ReadOnlyApiKey { get; private set; }
+    public string? CdnHostname { get; private set; }
 
     // public string? TokenAuthKey { get; private set; }
     // public string? CdnHostname { get; private set; }
@@ -49,7 +52,8 @@ public sealed class VideoLibrary : BaseEntity
     public void ConfigureProviderCredentials(
         long providerId,
         string libraryApiKey,
-        string readOnlyApiKey
+        string readOnlyApiKey,
+        long pullZoneId
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(providerId);
@@ -64,6 +68,7 @@ public sealed class VideoLibrary : BaseEntity
         ProviderLibraryId = providerId;
         LibraryApiKey = libraryApiKey;
         ReadOnlyApiKey = readOnlyApiKey;
+        PullZoneProviderId = pullZoneId;
     }
 
     public void MarkAsActive()
@@ -71,6 +76,7 @@ public sealed class VideoLibrary : BaseEntity
         EnsureProviderCredentialsConfigured();
 
         ChangeStatus(VideoLibraryStatus.Active);
+        AddDomainEvent(new VideoLibraryMarkedAsActiveDomainEvent(this.Id));
     }
 
     public void MarkAsFailed()
@@ -98,6 +104,11 @@ public sealed class VideoLibrary : BaseEntity
         }
 
         Status = newStatus;
+    }
+
+    public void ConfigureCdnHostname(string cdnHostName)
+    {
+        this.CdnHostname = cdnHostName;
     }
 
     public static string GenerateLibraryName(Guid teacherId)

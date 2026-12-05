@@ -55,4 +55,6 @@ public sealed class UnitOfWork(IDbContextOutbox<AppDbContext> outbox) : IUnitOfW
 
         return pending;
     }
+    public void ClearChangeTracker() => dbContext.ChangeTracker.Clear();
+
 }

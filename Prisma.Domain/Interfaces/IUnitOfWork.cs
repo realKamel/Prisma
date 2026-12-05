@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Prisma.Domain.Common;
 
 namespace Prisma.Domain.Interfaces;
@@ -9,4 +10,5 @@ public interface IUnitOfWork
         where TKey : struct;
 
     Task<int> SaveChangesAsync(CancellationToken ct);
+    void ClearChangeTracker();
 }

@@ -60,13 +60,6 @@ internal sealed class AuthorizationBehavior<TRequest, TResponse>(
                 );
             }
         }
-        else
-        {
-            return CreateFailure(
-                nameof(Result.Forbidden),
-                "User does not have the required permissions."
-            );
-        }
 
         return await next(cancellationToken);
     }

@@ -1,13 +1,18 @@
 using Ardalis.Result;
 using Prisma.Application.Abstractions.VideoServices;
 using Prisma.Domain.Entities.LessonAggregate;
+using Prisma.Domain.ValueObjects.ContentDomain;
+using Prisma.Infrastructure.Encryption.BunnyCdnTokenAuthentication;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Stream;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Stream.CreateVideo;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Stream.SharedDtos;
 
 namespace Prisma.Infrastructure.VideoStreamingAndStorage;
 
-public class VideoStreamServices(IBunnyStreamVideosApi streamVideosApi) : IVideoStreamServices
+public sealed class VideoStreamServices(
+    IBunnyStreamVideosApi streamVideosApi,
+    TimeProvider timeProvider
+) : IVideoStreamServices
 {
     public async Task<Result<Video>> CreateVideoAsync(
         long libraryId,
@@ -70,5 +75,31 @@ public class VideoStreamServices(IBunnyStreamVideosApi streamVideosApi) : IVideo
                 "Unknown video status."
             ),
         };
+    }
+
+    public Uri GeneratePlaybackUrl(string cndHostname, Guid videoId)
+    {
+        //template https://{pullZone}/{videoId}/playlist.m3u8
+        var playbackUrl = $"https://{cndHostname}/{videoId}/playlist.m3u8";
+        return new Uri(playbackUrl);
+    }
+
+    public Uri GenerateSecuredPlaybackUrl(
+        string cndHostname,
+        Guid videoId,
+        string securityKey,
+        TimeDuration expiration
+    )
+    {
+        var url = TokenSigner.SignUrl(t =>
+        {
+            t.Url = $"https://{cndHostname}/{videoId}/playlist.m3u8";
+            t.SecurityKey = securityKey; // pull zone token auth key
+            t.ExpiresAt = timeProvider.GetUtcNow().Add(expiration.Value);
+            t.IsDirectory = true;
+            t.TokenPath = $"/{videoId}/";
+        });
+
+        return new Uri(url);
     }
 }

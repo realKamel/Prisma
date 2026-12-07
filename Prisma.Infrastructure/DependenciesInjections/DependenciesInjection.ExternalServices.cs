@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using ClamClient.Net.Configuration;
 using ClamClient.Net.Extensions;
 using Microsoft.CodeAnalysis.Options;
@@ -103,10 +105,21 @@ public static partial class DependenciesInjection
             services.AddTransient<HttpLoggingHandler>();
         }
 
+        // Bunny treats explicit JSON nulls as values to write; omit unset members instead.
+        var bunnyRefitSettings = new RefitSettings
+        {
+            ContentSerializer = new SystemTextJsonContentSerializer(
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)
+                {
+                    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+                }
+            ),
+        };
+
         // IBunnyCoreVideoLibraryApi
 
         services
-            .AddRefitClient<IBunnyCoreVideoLibraryApi>()
+            .AddRefitClient<IBunnyCoreVideoLibraryApi>(bunnyRefitSettings)
             .ConfigureHttpClient(c =>
             {
                 c.BaseAddress = new Uri(bunnyOptions.CoreBaseUrl);
@@ -127,7 +140,7 @@ public static partial class DependenciesInjection
 
         // IBunnyCorePullZoneApi
         services
-            .AddRefitClient<IBunnyCorePullZoneApi>()
+            .AddRefitClient<IBunnyCorePullZoneApi>(bunnyRefitSettings)
             .ConfigureHttpClient(c =>
             {
                 c.BaseAddress = new Uri(bunnyOptions.CoreBaseUrl);

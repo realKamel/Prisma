@@ -1,13 +1,29 @@
 using System.Net;
 using Ardalis.Result;
+using Refit;
 
 namespace Prisma.Infrastructure.Helpers;
 
 public static class HttpToResultHelper
 {
-    public static Result ToResult(this HttpRequestException exception, string servicesName)
+    public static Result ToResult(this HttpRequestException exception, string servicesName) =>
+        FromStatusCode(exception?.StatusCode, servicesName);
+
+    public static Result<T> ToResult<T>(this HttpRequestException exception, string servicesName) =>
+        exception.ToResult(servicesName);
+
+    public static Result ToResult(this ApiException exception, string servicesName)
     {
-        return exception?.StatusCode switch
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return FromStatusCode(exception.StatusCode, servicesName);
+    }
+
+    public static Result<T> ToResult<T>(this ApiException exception, string servicesName) =>
+        exception.ToResult(servicesName);
+
+    private static Result FromStatusCode(HttpStatusCode? statusCode, string servicesName) =>
+        statusCode switch
         {
             HttpStatusCode.BadRequest => Result.Invalid(
                 new ValidationError($"The external request to {servicesName} was invalid.")
@@ -31,5 +47,4 @@ public static class HttpToResultHelper
 
             _ => Result.Error($"The external request to {servicesName} failed."),
         };
-    }
 }

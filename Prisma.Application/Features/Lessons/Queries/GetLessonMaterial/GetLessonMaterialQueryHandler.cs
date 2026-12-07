@@ -8,18 +8,18 @@ using Prisma.Domain.Specifications.Lessons;
 
 namespace Prisma.Application.Features.Lessons.Queries.GetLessonMaterial;
 
-public class GetLessonMaterialQueryHandler(
+internal sealed class GetLessonMaterialQueryHandler(
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUserService
 ) : IQueryHandler<GetLessonMaterialQuery, Result<List<LessonMaterialDto>>>
 {
-    private static readonly IReadOnlyList<string> MaterialViewerRoles = new[]
-    {
+    private static readonly IReadOnlyList<string> MaterialViewerRoles =
+    [
         AppRoles.Teacher,
         AppRoles.Assistant,
         AppRoles.Student,
         AppRoles.Admin,
-    };
+    ];
 
     public async Task<Result<List<LessonMaterialDto>>> Handle(
         GetLessonMaterialQuery request,

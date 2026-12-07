@@ -9,7 +9,7 @@ namespace Prisma.Application.Features.Lessons.EventHandlers;
 public static class FileObjectDeattachedDomainEventHandler
 {
     public static async Task Handle(
-        FileObjectDeattached message,
+        FileObjectDetached message,
         IUnitOfWork unitOfWork,
         IStorageService storageService,
         CancellationToken cancellationToken

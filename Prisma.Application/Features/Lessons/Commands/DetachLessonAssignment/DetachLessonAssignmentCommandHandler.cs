@@ -5,15 +5,15 @@ using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
 
-namespace Prisma.Application.Features.Lessons.Commands.DeattachLessonAssignment;
+namespace Prisma.Application.Features.Lessons.Commands.DetachLessonAssignment;
 
-internal sealed class DeattachLessonAssignmentCommandHandler(
+internal sealed class DetachLessonAssignmentCommandHandler(
     ICurrentUserService currentUserService,
     IUnitOfWork unitOfWork
-) : ICommandHandler<DeattachLessonAssignmentCommand, Result>
+) : ICommandHandler<DetachLessonAssignmentCommand, Result>
 {
     public async Task<Result> Handle(
-        DeattachLessonAssignmentCommand request,
+        DetachLessonAssignmentCommand request,
         CancellationToken cancellationToken
     )
     {

@@ -16,9 +16,9 @@ using Prisma.Application.Features.Lessons.Commands.ConfirmAssignmentUploaded;
 using Prisma.Application.Features.Lessons.Commands.ConfirmMaterialUploaded;
 using Prisma.Application.Features.Lessons.Commands.CreateLessonDetailsCommand;
 using Prisma.Application.Features.Lessons.Commands.CreateLessonSection;
-using Prisma.Application.Features.Lessons.Commands.DeattachLessonAssignment;
 using Prisma.Application.Features.Lessons.Commands.DeleteLessonCommand;
 using Prisma.Application.Features.Lessons.Commands.DeleteLessonMaterial;
+using Prisma.Application.Features.Lessons.Commands.DetachLessonAssignment;
 using Prisma.Application.Features.Lessons.Commands.PublishLesson;
 using Prisma.Application.Features.Lessons.Commands.RemoveSection;
 using Prisma.Application.Features.Lessons.Commands.RenewSectionUploadLink;
@@ -420,10 +420,7 @@ public sealed class LessonsController(IMediator mediator) : ApiController
         CancellationToken cancellationToken
     )
     {
-        return await mediator.Send(
-            new DeattachLessonAssignmentCommand(lessonId),
-            cancellationToken
-        );
+        return await mediator.Send(new DetachLessonAssignmentCommand(lessonId), cancellationToken);
     }
 
     [HttpPost("{lessonId:guid}/save")]

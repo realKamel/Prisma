@@ -256,7 +256,7 @@ public sealed class Lesson : BaseEntity
         if (AssignmentId is null)
             return;
 
-        AddDomainEvent(new FileObjectDeattached(Assignment.FileObjectId));
+        AddDomainEvent(new FileObjectDetached(Assignment.FileObjectId));
 
         Assignment = null;
         AssignmentId = null;
@@ -285,7 +285,7 @@ public sealed class Lesson : BaseEntity
         if (materialToDelete is null)
             return Result.Success();
 
-        AddDomainEvent(new FileObjectDeattached(materialToDelete.FileObjectId));
+        AddDomainEvent(new FileObjectDetached(materialToDelete.FileObjectId));
 
         LessonMaterials.Remove(materialToDelete);
 

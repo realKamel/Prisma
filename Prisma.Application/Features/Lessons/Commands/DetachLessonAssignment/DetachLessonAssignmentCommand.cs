@@ -3,9 +3,9 @@ using Prisma.Application.Abstractions.Authorization;
 using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.Constants;
 
-namespace Prisma.Application.Features.Lessons.Commands.DeattachLessonAssignment;
+namespace Prisma.Application.Features.Lessons.Commands.DetachLessonAssignment;
 
-public sealed record DeattachLessonAssignmentCommand(Guid LessonId)
+public sealed record DetachLessonAssignmentCommand(Guid LessonId)
     : ICommand<Result>,
         IAuthorizableRequest
 {

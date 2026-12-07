@@ -83,8 +83,6 @@ public class Program
 
             app.MapTusEndpoints();
 
-            app.MapWolverineMonitoringDashboardEndpoint();
-
             app.MapControllers();
 
             app.MapWolverineEndpoints();

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ardalis.Result.AspNetCore;
-using DashboardWolverine;
 using Hangfire;
 using HealthChecks.UI.Client;
 using JasperFx.CodeGeneration.Model;
@@ -75,34 +74,37 @@ public static partial class WebAppHelper
 
         services.AddApiVersioningConfiguration();
 
-        services.AddCors(options =>
+        if (hostEnvironment.IsDevelopment())
         {
-            options.AddPolicy(
-                "TusLocal",
-                policy =>
-                {
-                    policy
-                        .WithOrigins("http://localhost:4200")
-                        .AllowAnyMethod()
-                        .AllowAnyHeader()
-                        .AllowCredentials()
-                        .WithExposedHeaders(
-                            "Location",
-                            "Tus-Resumable",
-                            "Tus-Version",
-                            "Tus-Extension",
-                            "Tus-Max-Size",
-                            "Upload-Offset",
-                            "Upload-Length",
-                            "Upload-Metadata",
-                            "Upload-Defer-Length",
-                            "Upload-Concat",
-                            "Upload-Expires",
-                            "Retry-After"
-                        );
-                }
-            );
-        });
+            services.AddCors(options =>
+            {
+                options.AddPolicy(
+                    "TusLocal",
+                    policy =>
+                    {
+                        policy
+                            .WithOrigins("http://localhost:4200")
+                            .AllowAnyMethod()
+                            .AllowAnyHeader()
+                            .AllowCredentials()
+                            .WithExposedHeaders(
+                                "Location",
+                                "Tus-Resumable",
+                                "Tus-Version",
+                                "Tus-Extension",
+                                "Tus-Max-Size",
+                                "Upload-Offset",
+                                "Upload-Length",
+                                "Upload-Metadata",
+                                "Upload-Defer-Length",
+                                "Upload-Concat",
+                                "Upload-Expires",
+                                "Retry-After"
+                            );
+                    }
+                );
+            });
+        }
 
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -132,12 +134,6 @@ public static partial class WebAppHelper
             options.KnownProxies.Clear();
         });
 
-        //services.AddHealthChecksUI(setup =>
-        // {
-        //     setup.SetEvaluationTimeInSeconds(30); // How often the UI polls the /health/ready endpoint
-        //     setup.AddHealthCheckEndpoint("API Health", "/health/ready");
-        // }).AddInMemoryStorage();
-
         // services.AddOpenAIResponses();
         // services.AddOpenAIConversations();
         // services.AddDevUI();
@@ -160,7 +156,6 @@ public static partial class WebAppHelper
         );
         services.AddKeyedSingleton<IConnectionMultiplexer>("messaging", multiplexer);
         services.AddSingleton<ITusStore>(_ => new TusDiskStore("/uploads"));
-        services.AddWolverineMonitoringDashboard(configuration);
         services.AddWolverineHttp();
     }
 
@@ -339,33 +334,5 @@ public static partial class WebAppHelper
                     TimeSpan.FromSeconds(5)
                 );
         });
-    }
-
-    internal static void AddWolverineMonitoringDashboard(
-        this IServiceCollection services,
-        IConfiguration configuration
-    )
-    {
-        var connectionStrings = configuration
-            .GetSection(ConnectionStringsOptions.SectionName)
-            .Get<ConnectionStringsOptions>();
-
-        ArgumentNullException.ThrowIfNull(connectionStrings);
-
-        services.AddMonitoringDashboard(options =>
-        {
-            options.WolverineConnectionString = connectionStrings.DefaultSqlConnection;
-            options.RoutePrefix = "/wolverine-ui";
-            options.EnableAutoRefresh = true;
-            options.Schema = "wolverine";
-            options.AutoRefreshIntervalSeconds = 30;
-            options.Username = "admin";
-            options.Password = "admin123";
-        });
-    }
-
-    internal static void MapWolverineMonitoringDashboardEndpoint(this WebApplication webApplication)
-    {
-        webApplication.UseMonitoringDashboard();
     }
 }

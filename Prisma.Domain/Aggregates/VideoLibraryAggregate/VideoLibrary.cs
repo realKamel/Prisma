@@ -16,12 +16,7 @@ public sealed class VideoLibrary : BaseEntity
     public string? LibraryApiKey { get; private set; }
     public string? ReadOnlyApiKey { get; private set; }
     public string? CdnHostname { get; private set; }
-
-    // public string? TokenAuthKey { get; private set; }
-    // public string? CdnHostname { get; private set; }
-    // public Uri? WebhookUrl { get; private set; }
-
-    // public long? PullZoneId { get; private set; }
+    public string? ZoneSecurityKey { get; private set; }
 
     //relation (teacher <-1:1=> Library)
     // public Teacher Teacher { get; private set; }
@@ -106,9 +101,10 @@ public sealed class VideoLibrary : BaseEntity
         Status = newStatus;
     }
 
-    public void ConfigureCdnHostname(string cdnHostName)
+    public void ConfigureExternalProvider(string cdnHostName, string zoneSecurityKey)
     {
         this.CdnHostname = cdnHostName;
+        this.ZoneSecurityKey = zoneSecurityKey;
     }
 
     public static string GenerateLibraryName(Guid teacherId)

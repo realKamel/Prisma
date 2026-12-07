@@ -33,6 +33,8 @@ internal sealed class VideoLibraryConfiguration(ISecretCipher cipher)
 
         builder.Property(x => x.LibraryApiKey).HasConversion(converter);
         builder.Property(x => x.ReadOnlyApiKey).HasConversion(converter);
+        builder.Property(x => x.ZoneSecurityKey).HasConversion(converter);
+        builder.Property(x => x.CdnHostname).HasConversion(converter);
 
         builder.Property<uint>("xmin").IsRowVersion();
 

@@ -57,6 +57,25 @@ public static class WorkspaceVideoProviderCredentialsConfiguredHandler
             );
         }
 
+        if (!library.PullZoneProviderId.HasValue)
+        {
+            throw new InvalidOperationException(
+                "library.PullZoneProviderId is null while provisioning teacher video library with external provider"
+            );
+        }
+
+        var tokenAuthResult = await videoLibraryService.EnablePullZoneTokenAuthAsync(
+            library.PullZoneProviderId.Value,
+            cancellationToken
+        );
+
+        if (!tokenAuthResult.IsSuccess)
+        {
+            throw new InvalidOperationException(
+                $"Failed to enable token auth for workspace/teacher {message.LibraryInternalId}"
+            );
+        }
+
         var cdnHostnameResult = await videoLibraryService.GetCdnHostnameAsync(
             library.PullZoneProviderId.Value,
             cancellationToken
@@ -65,11 +84,11 @@ public static class WorkspaceVideoProviderCredentialsConfiguredHandler
         if (!cdnHostnameResult.IsSuccess)
         {
             throw new InvalidOperationException(
-                $"Failed to configure cdnHostname for workspace/teacher {message.LibraryInternalId}"
+                $"Failed to read the CDN hostname for workspace/teacher {message.LibraryInternalId}"
             );
         }
 
-        library.ConfigureCdnHostname(cdnHostnameResult.Value);
+        library.ConfigureExternalProvider(cdnHostnameResult.Value, tokenAuthResult.Value);
 
         library.MarkAsActive();
 

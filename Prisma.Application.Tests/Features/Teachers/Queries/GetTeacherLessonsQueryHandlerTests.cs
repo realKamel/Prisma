@@ -3,7 +3,6 @@ using FluentAssertions;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.ObjectStorage;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherLessonsQuery;
 using Prisma.Domain.Entities.LessonAggregate;
@@ -13,7 +12,7 @@ using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
-namespace Prisma.Application.Tests.Features.Teacher.Queries;
+namespace Prisma.Application.Tests.Features.Teachers.Queries;
 
 public class GetTeacherLessonsQueryHandlerTests
 {

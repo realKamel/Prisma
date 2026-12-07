@@ -1,7 +1,6 @@
 using FluentAssertions;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Teachers.Queries.DTOs;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboardStatus;
 using Prisma.Domain.Entities.EnrollmentAggregate;
@@ -13,25 +12,31 @@ using Prisma.Domain.Specifications.Enrollments;
 using Prisma.Domain.Specifications.Lessons;
 using Prisma.Domain.Specifications.Students;
 
-namespace Prisma.Application.Tests.Features.Teacher.Queries;
+namespace Prisma.Application.Tests.Features.Teachers.Queries;
 
 public class GetTeacherDashboardStatusQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
     private readonly IRepository<Enrollment, int> _enrollmentRepo = Substitute.For<
         IRepository<Enrollment, int>
     >();
+
     private readonly IRepository<Student, Guid> _studentRepo = Substitute.For<
         IRepository<Student, Guid>
     >();
+
     private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<
         IRepository<Lesson, int>
     >();
+
     private readonly IRepository<AuditLog, long> _auditRepo = Substitute.For<
         IRepository<AuditLog, long>
     >();
+
     private readonly IRepository<User, Guid> _userRepo = Substitute.For<IRepository<User, Guid>>();
     private readonly GetTeacherDashboardStatusQueryHandler _sut;
+
     private readonly ICurrentUserService _currentUserService =
         Substitute.For<ICurrentUserService>();
 

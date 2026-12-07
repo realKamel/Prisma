@@ -2,14 +2,13 @@ using Ardalis.Result;
 using FluentAssertions;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherFinancesQuery;
 using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Teachers;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
-namespace Prisma.Application.Tests.Features.Teacher.Queries;
+namespace Prisma.Application.Tests.Features.Teachers.Queries;
 
 public class GetTeacherFinancesQueryHandlerTests
 {

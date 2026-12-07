@@ -55,12 +55,33 @@ public interface IVideoLibraryService
     /// <summary>
     /// Retrieves the system CDN hostname associated with a provider Pull Zone.
     /// </summary>
-    /// <param name="pullZoneId">The external provider's Pull Zone ID.</param>
+    /// <param name="pullZoneId">The external provider's Pull Zone ID. Must be greater than zero.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
     /// A successful result containing the CDN hostname; otherwise, a failed result describing the provider operation failure.
     /// </returns>
     Task<Result<string>> GetCdnHostnameAsync(
+        long pullZoneId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Enables token authentication on a provider Pull Zone and returns the security key used to sign playback URLs.
+    /// </summary>
+    /// <remarks>
+    /// Calls the provider's Update Pull Zone endpoint (<c>POST /pullzone/{id}</c>) with
+    /// <c>ZoneSecurityEnabled</c> set to <c>true</c>, then reads <c>ZoneSecurityKey</c> from the response.
+    /// Once enabled, requests to the Pull Zone without a valid token are rejected.
+    /// The returned key is a secret. Store it securely, and don't expose it to clients or logs.
+    /// </remarks>
+    /// <param name="pullZoneId">The external provider's Pull Zone ID. Must be greater than zero.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>
+    /// A successful result containing the Pull Zone token security key; otherwise, a failed result
+    /// describing the provider operation failure (for example, an invalid ID, an authentication
+    /// failure, or an API error).
+    /// </returns>
+    Task<Result<string>> EnablePullZoneTokenAuthAsync(
         long pullZoneId,
         CancellationToken cancellationToken = default
     );

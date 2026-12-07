@@ -6,8 +6,10 @@ using Prisma.Application.Common.Options;
 using Prisma.Infrastructure.ExternalServices.BunnyApi;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Core;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Core.AddVideoLibrary;
+using Prisma.Infrastructure.ExternalServices.BunnyApi.Core.PullZoneApi.UpdatePullZone;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Core.UpdateVideoLibrary;
 using Prisma.Infrastructure.Helpers;
+using Refit;
 using EncodingTier = Prisma.Domain.Aggregates.VideoLibraryAggregate.EncodingTier;
 
 namespace Prisma.Infrastructure.VideoStreamingAndStorage;
@@ -79,9 +81,13 @@ public sealed class VideoLibraryService(
                 result.PullZoneId
             );
         }
+        catch (ApiException ex)
+        {
+            return ex.ToResult<VideoLibraryCreateResult>("Video Library");
+        }
         catch (HttpRequestException httpRequestException)
         {
-            return httpRequestException.ToResult("Video Library");
+            return httpRequestException.ToResult<VideoLibraryCreateResult>("Video Library");
         }
     }
 
@@ -149,6 +155,10 @@ public sealed class VideoLibraryService(
             await api.UpdateVideoLibrary(providerLibraryId, request, cancellationToken);
             return Result.Success();
         }
+        catch (ApiException ex)
+        {
+            return ex.ToResult("Video Library Webhook");
+        }
         catch (HttpRequestException ex)
         {
             return ex.ToResult("Video Library Webhook");
@@ -160,24 +170,57 @@ public sealed class VideoLibraryService(
         CancellationToken cancellationToken = default
     )
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pullZoneId);
+
         try
         {
             var response = await pullZoneApi.GetPullZoneAsync(
                 pullZoneId,
                 cancellationToken: cancellationToken
             );
+
             var hostname = response.Hostnames?.FirstOrDefault(x => x.IsSystemHostname)?.Value;
 
-            if (string.IsNullOrWhiteSpace(hostname))
-            {
-                return Result.Error("System CDN hostname was not found.");
-            }
-
-            return Result.Success(hostname);
+            return string.IsNullOrWhiteSpace(hostname)
+                ? Result<string>.Error("System CDN hostname was not found.")
+                : Result<string>.Success(hostname);
+        }
+        catch (ApiException ex)
+        {
+            return ex.ToResult<string>("Pull Zone CDN configuration");
         }
         catch (HttpRequestException ex)
         {
-            return ex.ToResult("Video Library Webhook");
+            return ex.ToResult<string>("Pull Zone CDN configuration");
+        }
+    }
+
+    public async Task<Result<string>> EnablePullZoneTokenAuthAsync(
+        long pullZoneId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pullZoneId);
+
+        try
+        {
+            var response = await pullZoneApi.UpdatePullZoneAsync(
+                pullZoneId,
+                new UpdatePullZoneRequest(ZoneSecurityEnabled: true),
+                cancellationToken
+            );
+
+            return string.IsNullOrWhiteSpace(response.ZoneSecurityKey)
+                ? Result<string>.Error("Token auth key was not returned by the provider.")
+                : Result<string>.Success(response.ZoneSecurityKey);
+        }
+        catch (ApiException ex)
+        {
+            return ex.ToResult<string>("Pull Zone Token Auth");
+        }
+        catch (HttpRequestException ex)
+        {
+            return ex.ToResult<string>("Pull Zone Token Auth");
         }
     }
 }

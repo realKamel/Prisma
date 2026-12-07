@@ -17,7 +17,7 @@ using Prisma.Application.Features.Assistants.Queries.GetAssistantDetailedLogs;
 using Prisma.Application.Features.Assistants.Queries.GetAssistantLessons;
 using Prisma.Application.Features.Assistants.Queries.GetAssistants;
 
-namespace Prisma.API.Features.Assistant;
+namespace Prisma.API.Features.Assistants;
 
 public sealed class AssistantsController(ISender mediator) : ApiController
 {

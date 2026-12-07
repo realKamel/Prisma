@@ -8,7 +8,7 @@ using Prisma.Application.Features.Sections.Commands.CompleteSection;
 using Prisma.Application.Features.Sections.Commands.CreateSectionProgress;
 using Prisma.Application.Features.Sections.Commands.SaveSectionProgress;
 
-namespace Prisma.API.Features.Section;
+namespace Prisma.API.Features.Sections;
 
 [EnableRateLimiting(RateLimitPolicies.UserWrite)]
 public class SectionProgressController(IMediator mediator) : ApiController

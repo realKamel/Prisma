@@ -25,7 +25,7 @@ using Prisma.Application.Features.Teachers.Queries.GetTeacherLessonsQuery;
 using Prisma.Application.Features.Teachers.Queries.GetTeachersQuery;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherStatsQuery;
 
-namespace Prisma.API.Features.Teacher;
+namespace Prisma.API.Features.Teachers;
 
 public sealed class TeachersController(ISender mediator) : ApiController
 {

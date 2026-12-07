@@ -25,7 +25,7 @@ using Prisma.Application.Features.Students.Queries.GetStudentProfile;
 using Prisma.Application.Features.Students.Queries.GetStudentStatsHistory;
 using Prisma.Application.Features.Students.Queries.GetTeacherCatalog;
 
-namespace Prisma.API.Features.Student;
+namespace Prisma.API.Features.Students;
 
 public sealed class StudentsController(ISender mediator) : ApiController
 {

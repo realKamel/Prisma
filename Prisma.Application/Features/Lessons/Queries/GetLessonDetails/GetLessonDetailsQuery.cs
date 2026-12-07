@@ -1,19 +1,20 @@
 using Ardalis.Result;
 using MediatR;
 using Prisma.Application.Common.DTOs;
+using Prisma.Domain.ValueObjects.ContentDomain;
 
 namespace Prisma.Application.Features.Lessons.Queries.GetLessonDetails;
 
-public record GetLessonDetailsQuery(Guid LessonId) : IRequest<Result<LessonDetailsDto>>;
+public sealed record GetLessonDetailsQuery(Guid LessonId) : IRequest<Result<LessonDetailsDto>>;
 
-public record LessonDetailsDto
+public sealed record LessonDetailsDto
 {
     public Guid Id { get; init; }
     public string Url { get; init; }
     public string Title { get; init; } = string.Empty;
     public string Subject { get; init; } = string.Empty;
     public string Teacher { get; init; } = string.Empty;
-    public TimeDurationDto Duration { get; init; }
+    public TimeDurationDto Duration { get; init; } = TimeDuration.Zero.ToDto();
     public int ChaptersCount { get; init; }
     public int StudentsCount { get; init; }
 
@@ -28,6 +29,6 @@ public record LessonDetailsDto
     public IList<ChapterDto> Chapters { get; init; } = [];
 }
 
-public record PrerequisiteDto(string Title, bool IsDone);
+public sealed record PrerequisiteDto(string Title, bool IsDone);
 
-public record ChapterDto(int Id, string Title, TimeDurationDto Duration, bool IsPreview);
+public sealed record ChapterDto(int Id, string Title, TimeDurationDto Duration, bool IsPreview);

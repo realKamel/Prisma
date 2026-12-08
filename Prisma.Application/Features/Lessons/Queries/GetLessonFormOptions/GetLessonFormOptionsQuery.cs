@@ -4,11 +4,11 @@ using Prisma.Application.Features.Lessons.Queries.GetLessonEditorDetails;
 
 namespace Prisma.Application.Features.Lessons.Queries.GetLessonFormOptions;
 
-public record GetLessonFormOptionsQuery : IQuery<Result<LessonFormOptionsResponseDto>>;
+public sealed record GetLessonFormOptionsQuery : IQuery<Result<LessonFormOptionsResponseDto>>;
 
-public record LessonFormOptionsResponseDto(ICollection<LessonDto> PrerequisitesOptions);
+public sealed record LessonFormOptionsResponseDto(ICollection<LessonDto> PrerequisitesOptions);
 
-public record LessonFormOptionsResponseDtoV2(
+public sealed record LessonFormOptionsResponseDtoV2(
     ICollection<LessonDto> PrerequisitesOptions,
     ICollection<AcademicYearResponseDto> AllAcademicYearsOptions
 );

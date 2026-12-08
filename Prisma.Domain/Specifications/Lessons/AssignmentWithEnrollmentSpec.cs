@@ -5,8 +5,7 @@ namespace Prisma.Domain.Specifications.Lessons;
 
 public sealed class AssignmentWithEnrollmentSpec : Specification<Assignment>
 {
-    public AssignmentWithEnrollmentSpec(Guid lessonId, bool asNoTracking = false)
-        : base()
+    public AssignmentWithEnrollmentSpec(Guid lessonId)
     {
         Query
             .Where(a => a.Lesson.PublicId == lessonId)
@@ -14,10 +13,5 @@ public sealed class AssignmentWithEnrollmentSpec : Specification<Assignment>
             .Include(a => a.Lesson)
                 .ThenInclude(l => l.Enrollments)
             .AsSplitQuery();
-
-        if (asNoTracking)
-        {
-            Query.AsNoTracking();
-        }
     }
 }

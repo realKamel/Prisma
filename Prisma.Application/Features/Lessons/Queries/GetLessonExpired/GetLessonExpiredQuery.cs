@@ -4,9 +4,9 @@ using Prisma.Application.Common.DTOs;
 
 namespace Prisma.Application.Features.Lessons.Queries.GetLessonExpired;
 
-public record GetLessonExpiredQuery(Guid LessonId) : IRequest<Result<LessonExpiredDto>>;
+public sealed record GetLessonExpiredQuery(Guid LessonId) : IRequest<Result<LessonExpiredDto>>;
 
-public record LessonExpiredDto
+public sealed record LessonExpiredDto
 {
     public Guid Id { get; init; }
     public string Url { get; init; }
@@ -30,4 +30,4 @@ public record LessonExpiredDto
     public IList<ChapterDto> Chapters { get; init; } = [];
 }
 
-public record ChapterDto(int Id, string Title, TimeDurationDto Duration);
+public sealed record ChapterDto(int Id, string Title, TimeDurationDto Duration);

@@ -5,15 +5,12 @@ namespace Prisma.Domain.Specifications.VideoSpecs;
 
 public sealed class VideoByProviderId : Specification<Video>
 {
-    public VideoByProviderId(long libraryId, Guid providerVideoId, bool asNoTracking = false)
+    public VideoByProviderId(long libraryId, Guid providerVideoId)
     {
-        Query.Where(x =>
-            x.ProviderVideoLibraryId == libraryId && x.ProviderVideoId == providerVideoId
-        );
-
-        if (asNoTracking)
-        {
-            Query.AsNoTracking();
-        }
+        Query
+            .Where(x =>
+                x.ProviderVideoLibraryId == libraryId && x.ProviderVideoId == providerVideoId
+            )
+            .Include(v => v.Section);
     }
 }

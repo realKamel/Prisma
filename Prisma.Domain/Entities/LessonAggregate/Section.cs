@@ -87,9 +87,12 @@ public sealed class Section : BaseEntity
         return Result<Section>.Success(section);
     }
 
-    public void AttachVideo(Guid videoId)
+    public void AttachVideo(Video video)
     {
-        VideoId = videoId;
+        ArgumentNullException.ThrowIfNull(video);
+
+        Video = video;
+        VideoId = video.Id;
     }
 
     public void AttachTranscript(string transcript)

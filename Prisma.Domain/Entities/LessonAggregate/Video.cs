@@ -50,18 +50,6 @@ public sealed class Video : BaseEntity<Guid>
         Uri? thumbnailUrl = null
     )
     {
-        // if (videoLibraryId <= 0)
-        // {
-        //     return Result.Invalid(
-        //         new ValidationError
-        //         {
-        //             Identifier = nameof(VideoLibraryId),
-        //             ErrorMessage = "Video library ID must be greater than zero.",
-        //             ErrorCode = DomainErrors.DomainValdtionErrors.Video.VideoLibraryIdRequired,
-        //         }
-        //     );
-        // }
-
         if (providerVideoId == Guid.Empty)
         {
             return Result.Invalid(
@@ -100,6 +88,7 @@ public sealed class Video : BaseEntity<Guid>
 
         var video = new Video
         {
+            Id = Guid.CreateVersion7(),
             ProviderVideoId = providerVideoId,
             ProviderVideoLibraryId = providerVideoLibraryId,
             Title = title.Trim(),
@@ -171,7 +160,7 @@ public sealed class Video : BaseEntity<Guid>
         Uri? thumbnailUrl = null
     )
     {
-        AddDomainEvent(new VideoProcessingCompletedEvent(Id, SectionId, Section.LessonId));
+        // AddDomainEvent(new VideoProcessingCompletedEvent(Id, SectionId));
         return TransitionTo(
             VideoStatus.Finished,
             occurredAt,
@@ -317,7 +306,8 @@ public sealed class Video : BaseEntity<Guid>
         }
         else if (nextStatus.IsReadyForPlayback && !wasReadyForPlayback)
         {
-            AddDomainEvent(new VideoProcessingCompletedEvent(Id, Section.Id, Section.Lesson.Id));
+            //TODO:the access here might cause problems
+            AddDomainEvent(new VideoProcessingCompletedEvent(Id, SectionId));
         }
 
         return Result.Success();

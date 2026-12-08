@@ -19,21 +19,25 @@ public static class VideoProcessingCompletedHandler
         ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(unitOfWork);
 
-        if (message.OwnerLessonId is null)
+        if (message.OwnerSectionId is null)
         {
-            throw new InvalidOperationException("Video processing event has no associated lesson.");
+            throw new InvalidOperationException(
+                "Video processing event has no associated Section."
+            );
         }
 
         var lesson = await unitOfWork
             .GetOrCreateRepository<Lesson, int>()
             .FirstOrDefaultAsync(
-                new LessonByIdSpecification(message.OwnerLessonId.Value),
+                new LessonBySectionIdSpecification(message.OwnerSectionId.Value),
                 cancellationToken
             );
 
         if (lesson is null)
         {
-            throw new InvalidOperationException($"Lesson '{message.OwnerLessonId}' was not found.");
+            throw new InvalidOperationException(
+                $"There is no Lesson associate with a section with id :'{message.OwnerSectionId}'"
+            );
         }
 
         // No notification is needed for an already active lesson.

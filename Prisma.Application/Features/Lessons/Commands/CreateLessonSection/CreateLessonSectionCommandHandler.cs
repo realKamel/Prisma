@@ -15,17 +15,14 @@ internal sealed class CreateLessonSectionCommandHandler(
     ICurrentUserService currentUserService,
     IUnitOfWork unitOfWork,
     IVideoStreamServices streamServices,
-    ILibraryQueryService libraryQueryService
+    ILibraryQueryService libraryQueryService,
+    TimeProvider timeProvider
 )
     : IRequestHandler<
         CreateLessonSectionCommand,
         Result<CreateSectionAndAttachVideoUploadLinkResponse>
     >
 {
-    private sealed record LessonInfo(int LessonId, IEnumerable<SectionInfo> Sections);
-
-    private sealed record SectionInfo(int SectionId, int SortOrder);
-
     public async Task<Result<CreateSectionAndAttachVideoUploadLinkResponse>> Handle(
         CreateLessonSectionCommand request,
         CancellationToken cancellationToken
@@ -65,8 +62,6 @@ internal sealed class CreateLessonSectionCommandHandler(
             return Result.Error("The user's library isn't active yet. Try again later.");
         }
 
-        // var decryptedLibraryApiKey = secretCipher.Decrypt(library.LibraryApiKey);
-
         var createdVideoResult = await streamServices.CreateVideoAsync(
             providerLibraryId,
             library.LibraryApiKey,
@@ -83,18 +78,23 @@ internal sealed class CreateLessonSectionCommandHandler(
 
         video.AttachToLibrary(library.VideoLibraryId);
 
-        var sectionResult = await CreateNextSection(request, cancellationToken);
+        var sectionResult = CreateSection(
+            lesson,
+            request.Title,
+            request.IsPreviewable,
+            request.VideoDurationInSeconds
+        );
 
         var section = sectionResult.Value;
 
-        section.AttachVideo(video.Id);
+        section.AttachVideo(video);
 
         lesson.AddSection(section);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         //TODO: this must be fixed
-        var expiryTime = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds();
+        var expiryTime = timeProvider.GetUtcNow().AddDays(1).ToUnixTimeSeconds();
 
         var signature = TusUploadSigner.GenerateUploadSignature(
             providerLibraryId,
@@ -133,40 +133,17 @@ internal sealed class CreateLessonSectionCommandHandler(
         };
     }
 
-    private async Task<Result<Section>> CreateNextSection(
-        CreateLessonSectionCommand request,
-        CancellationToken cancellationToken
+    private static Result<Section> CreateSection(
+        Lesson lesson,
+        string title,
+        bool isPreviewable,
+        long videoDurationInSeconds
     )
     {
-        var repository = unitOfWork.GetOrCreateRepository<Lesson, int>();
-
-        var spec = new LessonByPublicIdWithProjection<LessonInfo>(
-            request.LessonId,
-            lesson => new LessonInfo(
-                lesson.Id,
-                lesson
-                    .Sections.OrderBy(x => x.CreatedAt)
-                    .Select(y => new SectionInfo(y.Id, y.SortOrder))
-            )
-        );
-
-        var lessonInfo = await repository.FirstOrDefaultAsync(spec, cancellationToken);
-
-        if (lessonInfo is null)
-        {
-            return Result.NotFound($"Lesson with Id {request.LessonId} isn't found.");
-        }
-
-        var sections = lessonInfo.Sections.ToList();
+        var sections = lesson.Sections;
 
         var sortOrder = sections.LastOrDefault()?.SortOrder ?? 0;
 
-        return Section.Create(
-            request.Title,
-            lessonInfo.LessonId,
-            sortOrder,
-            request.IsPreviewable,
-            request.VideoDurationInSeconds
-        );
+        return Section.Create(title, lesson.Id, sortOrder, isPreviewable, videoDurationInSeconds);
     }
 }

@@ -40,6 +40,8 @@ public static class VideoLibraryMarkedAsActiveDomainEventHandler
             .GetOrCreateRepository<Teacher, Guid>()
             .GetByIdAsync(videoLibrary.TeacherId, cancellationToken);
 
+        //TODO: we must notify the admin here no the teacher(or we can but using another way)
+
         if (teacher is null)
         {
             throw new InvalidOperationException(

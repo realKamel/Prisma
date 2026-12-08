@@ -3,9 +3,9 @@ using Prisma.Application.Abstractions.Authorization;
 using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.Constants;
 
-namespace Prisma.Application.Features.TeacherOnboarding.Commands.RetryVideoLibraryConfiguration;
+namespace Prisma.Application.Features.TeacherOnboarding.Commands.RetryVideoProviderConfiguration;
 
-public sealed record RetryVideoLibraryConfigurationCommand(Guid TeacherId)
+public sealed class RetryVideoProviderConfigurationCommand(Guid TeacherId)
     : ICommand<Result>,
         IAuthorizableRequest
 {

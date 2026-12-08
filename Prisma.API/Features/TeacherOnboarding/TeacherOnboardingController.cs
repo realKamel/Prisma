@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 using Prisma.API.Common;
 using Prisma.Application.Common.Constants;
 using Prisma.Application.Common.DTOs;
-using Prisma.Application.Features.TeacherOnboarding.Commands.RetryVideoLibraryConfiguration;
-using Prisma.Application.Features.TeacherOnboarding.Commands.RetryVideoProviderWebhookConfiguration;
+using Prisma.Application.Features.TeacherOnboarding.Commands.RetryVideoLibraryCreation;
+using Prisma.Application.Features.TeacherOnboarding.Commands.RetryVideoProviderConfiguration;
 using Prisma.Application.Features.TeacherOnboarding.Queries.TeacherOnboardingStatus;
 
 namespace Prisma.API.Features.TeacherOnboarding;
@@ -23,19 +23,19 @@ public sealed class TeacherOnboardingController(ISender sender) : ApiController
     )
     {
         return await sender.Send(
-            new RetryVideoLibraryConfigurationCommand(teacherId),
+            new RetryVideoLibraryCreationCommand(teacherId),
             cancellationToken
         );
     }
 
-    [HttpPost("{teacherId:guid}/retry-video-provider-webhook-configuration")]
-    public async Task<Result> RetryVideoProviderWebhookConfiguration(
+    [HttpPost("{teacherId:guid}/retry-video-provider-configuration")]
+    public async Task<Result> RetryVideoProviderConfiguration(
         [FromRoute] Guid teacherId,
         CancellationToken cancellationToken = default
     )
     {
         return await sender.Send(
-            new RetryVideoProviderWebhookConfigurationCommand(teacherId),
+            new RetryVideoProviderConfigurationCommand(teacherId),
             cancellationToken
         );
     }

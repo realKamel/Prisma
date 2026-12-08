@@ -3,9 +3,9 @@ using Prisma.Application.Abstractions.Authorization;
 using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.Constants;
 
-namespace Prisma.Application.Features.TeacherOnboarding.Commands.RetryVideoProviderWebhookConfiguration;
+namespace Prisma.Application.Features.TeacherOnboarding.Commands.RetryVideoLibraryCreation;
 
-public sealed class RetryVideoProviderWebhookConfigurationCommand(Guid TeacherId)
+public sealed record RetryVideoLibraryCreationCommand(Guid TeacherId)
     : ICommand<Result>,
         IAuthorizableRequest
 {

@@ -13,14 +13,16 @@ public class ProcessBunnyWebhookCommandHandlerTests
     private static readonly DateTimeOffset OccurredAt = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly IRepository<Video, int> _videoRepository = Substitute.For<
-        IRepository<Video, int>
+
+    private readonly IRepository<Video, Guid> _videoRepository = Substitute.For<
+        IRepository<Video, Guid>
     >();
+
     private readonly ProcessBunnyWebhookCommandHandler _sut;
 
     public ProcessBunnyWebhookCommandHandlerTests()
     {
-        _unitOfWork.GetOrCreateRepository<Video, int>().Returns(_videoRepository);
+        _unitOfWork.GetOrCreateRepository<Video, Guid>().Returns(_videoRepository);
         _sut = new ProcessBunnyWebhookCommandHandler(
             _unitOfWork,
             NullLogger<ProcessBunnyWebhookCommandHandler>.Instance
@@ -31,16 +33,16 @@ public class ProcessBunnyWebhookCommandHandlerTests
         new()
         {
             VideoLibraryId = 42,
-            VideoGuid = Guid.NewGuid(),
+            VideoGuid = Guid.CreateVersion7(),
             Status = status,
-            EventId = Guid.NewGuid(),
+            EventId = Guid.CreateVersion7(),
             Timestamp = OccurredAt,
         };
 
     private static Video CreateVideo(VideoStatus? status = null) =>
         Video
             .Create(
-                providerVideoId: Guid.NewGuid(),
+                providerVideoId: Guid.CreateVersion7(),
                 providerVideoLibraryId: 42,
                 title: "Intro",
                 storageSizeBytes: 0,

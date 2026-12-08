@@ -27,12 +27,15 @@ using Prisma.Application.Features.Lessons.Commands.ToggleLessonStatus;
 using Prisma.Application.Features.Lessons.Commands.UpdateLesson;
 using Prisma.Application.Features.Lessons.Commands.UpdateLessonInfo;
 using Prisma.Application.Features.Lessons.Commands.UploadLessonMaterials;
+using Prisma.Application.Features.Lessons.Queries.GetLessonAssignment;
 using Prisma.Application.Features.Lessons.Queries.GetLessonDetails;
 using Prisma.Application.Features.Lessons.Queries.GetLessonEditorDetails;
 using Prisma.Application.Features.Lessons.Queries.GetLessonExpired;
 using Prisma.Application.Features.Lessons.Queries.GetLessonFormOptions;
 using Prisma.Application.Features.Lessons.Queries.GetLessonMaterial;
+using Prisma.Application.Features.Lessons.Queries.GetLessonMaterials;
 using Prisma.Application.Features.Lessons.Queries.GetLessonPlayer;
+using Prisma.Application.Features.Lessons.Queries.GetLessonQuiz;
 using Prisma.Application.Features.Lessons.Queries.GetLessonStatus;
 
 namespace Prisma.API.Features.Lessons;
@@ -55,8 +58,34 @@ public sealed class LessonsController(IMediator mediator) : ApiController
         CancellationToken cancellationToken
     )
     {
-        var query = new GetLessonPlayerQuery(id);
-        return await mediator.Send(query, cancellationToken);
+        return await mediator.Send(new GetLessonPlayerQuery(id), cancellationToken);
+    }
+
+    [HttpGet("{id:Guid}/quiz")]
+    public async Task<Result<GetLessonQuizQueryResponse>> GetLessonQuizDetails(
+        [FromRoute] Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(new GetLessonQuizQuery(id), cancellationToken);
+    }
+
+    [HttpGet("{id:Guid}/assignment")]
+    public async Task<Result<GetLessonAssignmentQueryResponse>> GetLessonAssignmentDetails(
+        [FromRoute] Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(new GetLessonAssignmentQuery(id), cancellationToken);
+    }
+
+    [HttpGet("{id:Guid}/materials")]
+    public async Task<Result<List<GetLessonMaterialsQueryResponse>>> GetLessonMaterialsDetails(
+        [FromRoute] Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(new GetLessonMaterialsQuery(id), cancellationToken);
     }
 
     [HttpGet("{id:Guid}/status")]

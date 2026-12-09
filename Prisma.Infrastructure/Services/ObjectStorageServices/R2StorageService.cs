@@ -289,7 +289,7 @@ public sealed partial class R2StorageService(IAmazonS3 s3, ILogger<R2StorageServ
 
     // Compatibility methods for existing consumers.
 
-    public async Task<string> GetDownloadUrlAsync(
+    public Task<string> GetDownloadUrlAsync(
         string bucketName,
         string objectKey,
         int expiryMinutes = 60
@@ -308,12 +308,12 @@ public sealed partial class R2StorageService(IAmazonS3 s3, ILogger<R2StorageServ
             Expires = DateTime.UtcNow.AddMinutes(expiryMinutes),
         };
 
-        return await s3.GetPreSignedURLAsync(request);
+        return s3.GetPreSignedURLAsync(request);
     }
 
-    public async Task<string> GetDownloadUrlAsync(string objectKey, int expiryMinutes = 60)
+    public Task<string> GetDownloadUrlAsync(string objectKey, int expiryMinutes = 60)
     {
-        return await GetDownloadUrlAsync(DefaultBucketName, objectKey, expiryMinutes);
+        return GetDownloadUrlAsync(DefaultBucketName, objectKey, expiryMinutes);
     }
 
     #endregion

@@ -244,7 +244,7 @@ public sealed partial class S3StorageService(
     //     var storageConfig = _config.GetSection("ObjectStorage");
     //     return $"{storageConfig["ServiceUrl"]!.TrimEnd('/')}/{bucketName}/{objectKey}";
     // }
-    public async Task<string> GetDownloadUrlAsync(
+    public Task<string> GetDownloadUrlAsync(
         string bucketName,
         string objectKey,
         int expiryMinutes = 60
@@ -261,19 +261,15 @@ public sealed partial class S3StorageService(
             Key = objectKey,
             Expires = DateTime.UtcNow.AddMinutes(expiryMinutes),
             Verb = HttpVerb.GET,
+            Protocol = environment.IsDevelopment() ? Protocol.HTTP : Protocol.HTTPS,
         };
-        request.Protocol = environment.IsDevelopment() ? Protocol.HTTP : Protocol.HTTPS;
-        return await s3.GetPreSignedURLAsync(request);
 
-        // if (url.StartsWith(@"https://", StringComparison.InvariantCultureIgnoreCase))
-        // {
-        //     url = url.Replace(@"https://", @"http://", StringComparison.InvariantCultureIgnoreCase);
-        // }
+        return s3.GetPreSignedURLAsync(request);
     }
 
-    public async Task<string> GetDownloadUrlAsync(string objectKey, int expiryMinutes = 60)
+    public Task<string> GetDownloadUrlAsync(string objectKey, int expiryMinutes = 60)
     {
-        return await GetDownloadUrlAsync(DefaultBucketName, objectKey, expiryMinutes);
+        return GetDownloadUrlAsync(DefaultBucketName, objectKey, expiryMinutes);
     }
 
     // public async Task SetPublicReadPolicyAsync(string bucketName, params string[] publicPrefixes)
@@ -310,12 +306,9 @@ public sealed partial class S3StorageService(
         }
     }
 
-    public async Task DeleteFileAsync(
-        string objectKey,
-        CancellationToken cancellationToken = default
-    )
+    public Task DeleteFileAsync(string objectKey, CancellationToken cancellationToken = default)
     {
-        await DeleteFileAsync(DefaultBucketName, objectKey, cancellationToken);
+        return DeleteFileAsync(DefaultBucketName, objectKey, cancellationToken);
     }
 
     public async Task DeleteObjectAsync(

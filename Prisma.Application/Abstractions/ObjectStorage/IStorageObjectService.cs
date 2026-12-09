@@ -22,7 +22,7 @@ public interface IStorageObjectService
 
     Task DeleteObjectAsync(
         string bucketName,
-        string objectKeys,
+        string objectKey,
         CancellationToken cancellationToken = default
     );
 

@@ -2,7 +2,7 @@ using Ardalis.Specification;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using Prisma.Application.Features.Webhooks.Bunny.Commands;
+using Prisma.Application.Features.Webhooks.Bunny.Commands.ProcessBunnyWebhook;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Interfaces;
 

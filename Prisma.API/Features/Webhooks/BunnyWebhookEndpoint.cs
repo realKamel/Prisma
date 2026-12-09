@@ -5,6 +5,7 @@ using Ardalis.Result;
 using Prisma.Application.Abstractions.Encryption;
 using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Features.Webhooks.Bunny.Commands;
+using Prisma.Application.Features.Webhooks.Bunny.Commands.ProcessBunnyWebhook;
 using Wolverine;
 using Wolverine.Http;
 using ZiggyCreatures.Caching.Fusion;

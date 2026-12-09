@@ -5,7 +5,7 @@ using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.VideoSpecs;
 
-namespace Prisma.Application.Features.Webhooks.Bunny.Commands;
+namespace Prisma.Application.Features.Webhooks.Bunny.Commands.ProcessBunnyWebhook;
 
 public sealed partial class ProcessBunnyWebhookCommandHandler(
     IUnitOfWork unitOfWork,

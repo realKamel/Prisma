@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Prisma.Domain.Entities.LessonAggregate;
 
-namespace Prisma.Infrastructure.Persistence.Configurations;
+namespace Prisma.Infrastructure.Persistence.Configurations.LessonAggregateConfiguration;
 
 internal sealed class LessonMaterialConfiguration : IEntityTypeConfiguration<LessonMaterial>
 {

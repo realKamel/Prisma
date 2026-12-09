@@ -4,7 +4,7 @@ using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.QuizAggregate;
 using Prisma.Infrastructure.Persistence.Configurations.ValueObjectConfigurations;
 
-namespace Prisma.Infrastructure.Persistence.Configurations;
+namespace Prisma.Infrastructure.Persistence.Configurations.LessonAggregateConfiguration;
 
 internal sealed class LessonConfiguration : IEntityTypeConfiguration<Lesson>
 {

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Infrastructure.Persistence.Configurations.ValueObjectConfigurations;
 
-namespace Prisma.Infrastructure.Persistence.Configurations;
+namespace Prisma.Infrastructure.Persistence.Configurations.LessonAggregateConfiguration;
 
 internal sealed class SectionConfiguration : IEntityTypeConfiguration<Section>
 {

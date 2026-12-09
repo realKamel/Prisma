@@ -1,12 +1,16 @@
 using Ardalis.Result;
+using Microsoft.AspNetCore.Http;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Abstractions.ObjectStorage;
 using Prisma.Application.Common.Constants;
+using Prisma.Application.Features.Lessons.Helpers;
+using Prisma.Domain.Aggregates.ObjectLibraryAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
+using Prisma.Domain.Specifications.ObjectStorageSpec;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
 namespace Prisma.Application.Features.Lessons.Commands.CreateLessonDetailsCommand;
@@ -30,106 +34,58 @@ internal sealed class CreateLessonDetailsCommandHandler(
             return Result.Unauthorized();
         }
 
-        var user = await userManager.FindByIdAsync(userId.Value, cancellationToken);
+        var teacherIdResult = await ResolveTeacherId(
+            userId.Value,
+            request.TeacherId,
+            cancellationToken
+        );
 
-        if (user is null)
+        if (!teacherIdResult.IsSuccess)
         {
-            return Result.Unauthorized();
+            return teacherIdResult.Map();
         }
-
-        var roles = await userManager.GetRolesAsync(user);
-
-        if (
-            !roles.Contains(AppRoles.Teacher)
-            && !roles.Contains(AppRoles.Assistant)
-            && !roles.Contains(AppRoles.Admin)
-        )
-            return Result.Unauthorized("Only teachers and assistants can create lessons.");
-
-        Guid? teacherId;
-
-        if (roles.Contains(AppRoles.Teacher))
-        {
-            teacherId = user.Id;
-        }
-        else if (roles.Contains(AppRoles.Assistant))
-        {
-            if (user is not Assistant assistant)
-            {
-                return Result.Error("Assistant record is missing teacher assignment.");
-            }
-
-            if (assistant.TeacherId is null)
-            {
-                return Result.Error("This assistant is not assigned to a teacher.");
-            }
-
-            teacherId = assistant.TeacherId;
-        }
-        else // Admin
-        {
-            if (request.TeacherId is not null) { }
-            else
-            {
-                return Result.Error("Admin-created lessons require an explicit teacher.");
-            }
-
-            var teacherExists =
-                await userManager.FindByIdAsync(request.TeacherId.Value, cancellationToken)
-                is Teacher;
-
-            if (!teacherExists)
-            {
-                return Result.Error("Specified teacher does not exist.");
-            }
-
-            teacherId = request.TeacherId;
-        }
-
-        // var lesson = new Lesson
-        // {
-        //     Title = request.Title,
-        //     Description = request.Description,
-        //     Price = request.Price,
-        //     Money = Money.Create(request.Price, request.Currency),
-        //     PrerequisiteId = request.PrerequisiteLessonId,
-        //     Status = request.IsPublished ? LessonStatus.Active : LessonStatus.Drafted,
-        //     Outcomes = request.Outcomes,
-        //     TeacherId = teacherId,
-        //     ValidityDuration = TimeDuration.Create(request.ValidityDurationInSeconds),
-        // };
-        // var status = request.IsPublished ? LessonStatus.Active : LessonStatus.Drafted;
 
         var lessonResult = Lesson.Create(
             title: request.Title,
             description: request.Description,
             prerequisiteId: request.PrerequisiteLessonId,
             isPublished: request.IsPublished,
-            outcomes: request.Outcomes.ToList(),
-            teacherId: teacherId.Value,
+            outcomes: [.. request.Outcomes],
+            teacherId: teacherIdResult.Value,
             price: request.Price,
             currency: request.Currency,
             durationInSeconds: request.ValidityDurationInSeconds
         );
+
         if (!lessonResult.IsSuccess)
         {
             lessonResult.Map();
         }
 
         var lesson = lessonResult.Value;
+
+        var objectStorageRepository = unitOfWork.GetOrCreateRepository<ObjectStorage, Guid>();
+
+        var objectStorageLibrary = await objectStorageRepository.FirstOrDefaultAsync(
+            new ObjectStorageByTeacherId(teacherIdResult.Value),
+            cancellationToken
+        );
+
+        if (objectStorageLibrary is null)
+        {
+            return Result.Error(
+                "Teacher/Workspace don't have a storing space, Please Contact Technical Support"
+            );
+        }
+
         if (request.ImageFile != null && request.ImageFile.Length > 0)
         {
-            var storageKey =
-                $"lessons/thumbnails/{Guid.NewGuid()}{Path.GetExtension(request.ImageFile.FileName)}";
-            await using var stream = request.ImageFile.OpenReadStream();
-            await storageService.UploadFileAsync(
-                storageService.DefaultBucketName,
-                storageKey,
-                stream,
-                request.ImageFile.ContentType,
+            lesson.ImageThumbnailUrl = await HandleLessonCover(
+                request.ImageFile,
+                lessonResult.Value.PublicId,
+                objectStorageLibrary.BucketName,
                 cancellationToken
             );
-            lesson.ImageThumbnailUrl = storageKey;
         }
 
         if (request.Chapters != null)
@@ -159,10 +115,15 @@ internal sealed class CreateLessonDetailsCommandHandler(
         )
         {
             var storageKey =
-                $"assignments/{Guid.NewGuid()}{Path.GetExtension(request.AssignmentFile.FileName)}";
+                UrlsHelper.ConstructLessonAssignmentObjectKey(
+                    lessonResult.Value.PublicId,
+                    Guid.NewGuid()
+                ) + Path.GetExtension(request.AssignmentFile.FileName);
+
             await using var stream = request.AssignmentFile.OpenReadStream();
+
             await storageService.UploadFileAsync(
-                storageService.DefaultBucketName,
+                objectStorageLibrary.BucketName,
                 storageKey,
                 stream,
                 request.AssignmentFile.ContentType,
@@ -201,18 +162,107 @@ internal sealed class CreateLessonDetailsCommandHandler(
 
         var lessonDurationInSeconds = request.Chapters?.Sum(ch => ch.VideoDurationSeconds) ?? 0;
 
-        // lesson.Duration = TimeSpan.FromSeconds(lessonDurationInSeconds);
         lesson.TimeDuration = TimeDuration.Create(lessonDurationInSeconds);
+
         var lessonRepository = unitOfWork.GetOrCreateRepository<Lesson, int>();
 
         lessonRepository.Add(lesson);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        List<int> sectionIds = lesson.Sections.Select(s => s.Id).ToList();
+        List<int> sectionIds = [.. lesson.Sections.Select(s => s.Id)];
 
         var response = new CreateLessonResponse(lesson.Id, sectionIds);
 
         return response;
+    }
+
+    private async Task<Result<Guid>> ResolveTeacherId(
+        Guid userId,
+        Guid? teacherIdInRequest,
+        CancellationToken cancellationToken
+    )
+    {
+        var user = await userManager.FindByIdAsync(userId, cancellationToken);
+
+        if (user is null)
+        {
+            return Result.Unauthorized();
+        }
+
+        Guid? teacherId;
+
+        if (
+            !currentUserService.IsInAnyRole(
+                [AppRoles.Assistant, AppRoles.Teacher, AppRoles.Admin],
+                cancellationToken
+            )
+        )
+        {
+            return Result.Unauthorized("Only teachers and assistants can create lessons.");
+        }
+
+        if (currentUserService.Role == AppRoles.Teacher)
+        {
+            teacherId = user.Id;
+        }
+        else if (currentUserService.Role == AppRoles.Assistant)
+        {
+            if (user is not Assistant assistant)
+            {
+                return Result.Error("Assistant record is missing teacher assignment.");
+            }
+
+            if (assistant.TeacherId is null)
+            {
+                return Result.Error("This assistant is not assigned to a teacher.");
+            }
+
+            teacherId = assistant.TeacherId;
+        }
+        else // Admin
+        {
+            if (teacherIdInRequest is not null) { }
+            else
+            {
+                return Result.Error("Admin-created lessons require an explicit teacher.");
+            }
+
+            var teacherExists =
+                await userManager.FindByIdAsync(teacherIdInRequest.Value, cancellationToken)
+                is Teacher;
+
+            if (!teacherExists)
+            {
+                return Result.Error("Specified teacher does not exist.");
+            }
+
+            teacherId = teacherIdInRequest;
+        }
+
+        return teacherId;
+    }
+
+    private async Task<string> HandleLessonCover(
+        IFormFile imageFile,
+        Guid lessonPublicId,
+        string objectStorageBucketName,
+        CancellationToken cancellationToken
+    )
+    {
+        var storageKey =
+            UrlsHelper.ConstructLessonCoverFileObjectKey(lessonPublicId)
+            + Path.GetExtension(imageFile.FileName);
+
+        await using var stream = imageFile.OpenReadStream();
+
+        await storageService.UploadFileAsync(
+            objectStorageBucketName,
+            storageKey,
+            stream,
+            imageFile.ContentType,
+            cancellationToken
+        );
+        return storageKey;
     }
 }

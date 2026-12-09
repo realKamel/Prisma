@@ -34,15 +34,15 @@ public sealed record TeacherLessonStatusCounts(int All, int Active, int Hidden, 
 public sealed record TeacherLessonDto
 {
     public int Id { get; init; }
-    public string Name { get; init; } = string.Empty;
+    public string? Name { get; init; }
     public MoneyDto Money { get; init; }
     public decimal Price { get; init; }
     public int Students { get; init; }
     public LessonStatus Status { get; init; }
     public string? ThumbnailUrl { get; init; }
     public int SectionsCount { get; init; }
-    public int DurationSeconds { get; init; }
-    public int? CompletionRate { get; init; }
+    public long DurationSeconds { get; init; }
+    public double? CompletionRate { get; init; }
     public decimal Revenue { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? UpdatedAt { get; init; }

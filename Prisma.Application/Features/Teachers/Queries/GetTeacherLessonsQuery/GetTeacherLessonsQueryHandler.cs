@@ -1,14 +1,15 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Abstractions.ObjectStorage;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.DTOs;
+using Prisma.Domain.Aggregates.ObjectLibraryAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
+using Prisma.Domain.Specifications.ObjectStorageSpec;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
 namespace Prisma.Application.Features.Teachers.Queries.GetTeacherLessonsQuery;
@@ -18,7 +19,7 @@ internal sealed class GetTeacherLessonsQueryHandler(
     ICurrentUserService currentUserService,
     IIdentityService identityService,
     IStorageService storageService
-) : IRequestHandler<GetTeacherLessonsQuery, Result<TeacherLessonsResponse>>
+) : IQueryHandler<GetTeacherLessonsQuery, Result<TeacherLessonsResponse>>
 {
     public async Task<Result<TeacherLessonsResponse>> Handle(
         GetTeacherLessonsQuery request,
@@ -44,6 +45,7 @@ internal sealed class GetTeacherLessonsQueryHandler(
         }
 
         var teacherId = userId.Value;
+
         var lessonRepository = unitOfWork.GetOrCreateRepository<Lesson, int>();
 
         var spec = new TeacherLessonsWithProjectionSpec<TeacherLessonsInfo>(
@@ -77,28 +79,45 @@ internal sealed class GetTeacherLessonsQueryHandler(
             cancellationToken
         );
 
+        var objectStorageRepository = unitOfWork.GetOrCreateRepository<ObjectStorage, Guid>();
+
+        var objectStorageLibrary = await objectStorageRepository.FirstOrDefaultAsync(
+            new ObjectStorageByTeacherId(teacherId),
+            cancellationToken
+        );
+
+        if (objectStorageLibrary is null)
+        {
+            return Result.Error(
+                "Teacher/Workspace don't have a storing space, Please Contact Technical Support"
+            );
+        }
+
         var items = new List<TeacherLessonDto>(lessons.Count);
+
         foreach (var l in lessons)
         {
+            var thumbnailUrl = !string.IsNullOrWhiteSpace(l.ThumbnailUrl)
+                ? await storageService.GetDownloadUrlAsync(
+                    objectStorageLibrary.BucketName,
+                    l.ThumbnailUrl
+                )
+                : null;
+
             items.Add(
                 new TeacherLessonDto
                 {
                     Id = l.Id,
-                    Name = l.Name ?? string.Empty,
+                    Name = l.Name,
                     Price = l.Price,
                     Money = l.Money.ToDto(),
                     Students = l.Students,
                     Status = l.Status,
-                    ThumbnailUrl = await ResolveThumbnailUrlAsync(
-                        l.ThumbnailUrl,
-                        cancellationToken
-                    ),
+                    ThumbnailUrl = thumbnailUrl,
                     SectionsCount = l.SectionsCount,
-                    DurationSeconds = (int)l.Duration.Value.TotalSeconds,
+                    DurationSeconds = l.Duration.Seconds,
                     CompletionRate =
-                        l.Students == 0
-                            ? null
-                            : (int)Math.Round(100.0 * l.CompletedCount / l.Students),
+                        l.Students == 0 ? null : Math.Round(100.0 * l.CompletedCount / l.Students),
                     Revenue = l.Revenue,
                     CreatedAt = l.CreatedAt,
                     UpdatedAt = l.UpdatedAt,
@@ -122,14 +141,6 @@ internal sealed class GetTeacherLessonsQueryHandler(
             ),
             counts
         );
-    }
-
-    private async Task<string?> ResolveThumbnailUrlAsync(string? objectKey, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(objectKey))
-            return null;
-
-        return await storageService.GetDownloadUrlAsync(objectKey);
     }
 
     public sealed record TeacherLessonsInfo(

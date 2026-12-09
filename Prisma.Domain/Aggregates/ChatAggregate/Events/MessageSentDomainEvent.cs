@@ -1,6 +1,6 @@
 using Prisma.Domain.Common;
 
-namespace Prisma.Domain.DomainEvents.Chat;
+namespace Prisma.Domain.Aggregates.ChatAggregate.Events;
 
 public sealed record MessageSentDomainEvent(
     Guid ConversationId,

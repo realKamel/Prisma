@@ -4,7 +4,7 @@ using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Chats.Commands.SendMessage;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Repositories;
 

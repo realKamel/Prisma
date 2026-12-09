@@ -1,9 +1,9 @@
 using Ardalis.Result;
+using Prisma.Domain.Aggregates.ChatAggregate.Events;
 using Prisma.Domain.Common;
-using Prisma.Domain.DomainEvents.Chat;
 using Prisma.Domain.Enums;
 
-namespace Prisma.Domain.Entities.ChatAggregate;
+namespace Prisma.Domain.Aggregates.ChatAggregate;
 
 /// <summary>
 /// Unified conversation aggregate for both direct (1-on-1) and group chats.

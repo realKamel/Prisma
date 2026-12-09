@@ -1,4 +1,4 @@
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 using Prisma.Domain.ReadModels.Chats;
 
 namespace Prisma.Domain.Repositories;

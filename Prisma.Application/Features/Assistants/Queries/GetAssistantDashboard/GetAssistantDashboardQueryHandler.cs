@@ -3,7 +3,7 @@ using MediatR;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Common.Constants;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboard.GetTeacherDashboardData;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.QuizAggregate;

@@ -4,7 +4,7 @@ using NSubstitute;
 using Prisma.Application.Abstractions.Chatting;
 using Prisma.Application.Features.Chats.Dtos;
 using Prisma.Application.Features.Chats.EventHandlers;
-using Prisma.Domain.DomainEvents.Chat;
+using Prisma.Domain.Aggregates.ChatAggregate.Events;
 using Prisma.Domain.ReadModels.Chats;
 using Prisma.Domain.Repositories;
 

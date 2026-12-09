@@ -2,7 +2,7 @@ using Ardalis.Result;
 using MediatR;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Repositories;
 

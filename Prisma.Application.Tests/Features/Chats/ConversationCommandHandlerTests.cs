@@ -6,7 +6,7 @@ using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Chats.Commands.CreateDirectConversation;
 using Prisma.Application.Features.Chats.Commands.CreateGroupConversation;
 using Prisma.Application.Features.Chats.Commands.MarkAsRead;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Repositories;

@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.ReadModels.Chats;
 using Prisma.Domain.Repositories;

@@ -1,5 +1,5 @@
 using FluentValidation;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 
 namespace Prisma.Application.Features.Chats.Commands.SendMessage;
 
@@ -9,8 +9,6 @@ public sealed class SendMessageCommandValidator : AbstractValidator<SendMessageC
     {
         RuleFor(x => x.ConversationId).NotEmpty();
 
-        RuleFor(x => x.Content)
-            .NotEmpty()
-            .MaximumLength(Conversation.MaxMessageLength);
+        RuleFor(x => x.Content).NotEmpty().MaximumLength(Conversation.MaxMessageLength);
     }
 }

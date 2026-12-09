@@ -4,7 +4,7 @@ using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Features.Chats.Queries.GetConversation;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Repositories;
 

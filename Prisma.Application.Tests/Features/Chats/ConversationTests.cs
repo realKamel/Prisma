@@ -1,6 +1,6 @@
 using FluentAssertions;
-using Prisma.Domain.DomainEvents.Chat;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate.Events;
 using Prisma.Domain.Enums;
 
 namespace Prisma.Application.Tests.Features.Chats;
@@ -18,9 +18,7 @@ public class ConversationTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Type.Should().Be(ConversationType.Direct);
         result.Value.Members.Should().HaveCount(2);
-        result.Value.Members.Should().OnlyContain(member =>
-            member.Role == ConversationRole.Member
-        );
+        result.Value.Members.Should().OnlyContain(member => member.Role == ConversationRole.Member);
         result.Value.HasMember(User1).Should().BeTrue();
         result.Value.HasMember(User2).Should().BeTrue();
     }
@@ -31,9 +29,7 @@ public class ConversationTests
         var result = Conversation.CreateDirect(User1, User1);
 
         result.IsSuccess.Should().BeFalse();
-        result.ValidationErrors.Should().Contain(error =>
-            error.Identifier == "otherUserId"
-        );
+        result.ValidationErrors.Should().Contain(error => error.Identifier == "otherUserId");
     }
 
     [Fact]
@@ -50,9 +46,7 @@ public class ConversationTests
         result.Value.Title.Should().Be("Study group");
         result.Value.Members.Should().HaveCount(3);
         result.Value.GetMember(User1)!.Role.Should().Be(ConversationRole.Admin);
-        result.Value.Members.Count(member => member.Role == ConversationRole.Member)
-            .Should()
-            .Be(2);
+        result.Value.Members.Count(member => member.Role == ConversationRole.Member).Should().Be(2);
     }
 
     [Fact]

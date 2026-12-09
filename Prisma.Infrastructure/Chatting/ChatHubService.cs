@@ -4,7 +4,7 @@ using Prisma.Application.Abstractions.Chatting;
 using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Features.Chats;
 using Prisma.Application.Features.Chats.Dtos;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 
 namespace Prisma.Infrastructure.Chatting;
 

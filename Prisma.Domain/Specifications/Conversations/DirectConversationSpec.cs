@@ -1,5 +1,5 @@
 using Ardalis.Specification;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 using Prisma.Domain.Enums;
 
 namespace Prisma.Domain.Specifications.Conversations;

@@ -5,7 +5,7 @@ using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Chats.Dtos;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 
 namespace Prisma.Application.Features.Chats.Queries.GetConversation;
 

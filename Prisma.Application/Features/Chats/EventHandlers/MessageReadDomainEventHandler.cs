@@ -1,6 +1,6 @@
 using Prisma.Application.Abstractions.Chatting;
 using Prisma.Application.Features.Chats.Dtos;
-using Prisma.Domain.DomainEvents.Chat;
+using Prisma.Domain.Aggregates.ChatAggregate.Events;
 
 namespace Prisma.Application.Features.Chats.EventHandlers;
 

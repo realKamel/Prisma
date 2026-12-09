@@ -6,7 +6,7 @@ using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
 using Prisma.Application.Features.Teachers.Queries.DTOs;
-using Prisma.Domain.Entities.ChatAggregate;
+using Prisma.Domain.Aggregates.ChatAggregate;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.QuizAggregate;
@@ -241,8 +241,8 @@ internal class QuizzesToGradeSpecification : Specification<QuizAttempt>
     public QuizzesToGradeSpecification(Guid? teacherId)
     {
         Query.Where(qa =>
-            qa.Status == QuizAttemptStatus.Submitted && 
-            (qa.Quiz.TeacherId == teacherId || qa.Quiz.Lesson.TeacherId == teacherId)
+            qa.Status == QuizAttemptStatus.Submitted
+            && (qa.Quiz.TeacherId == teacherId || qa.Quiz.Lesson.TeacherId == teacherId)
         );
     }
 }

@@ -1,6 +1,6 @@
 using Prisma.Domain.Common;
 
-namespace Prisma.Domain.Entities.ChatAggregate;
+namespace Prisma.Domain.Aggregates.ChatAggregate;
 
 public sealed class Message : BaseEntity<Guid>
 {

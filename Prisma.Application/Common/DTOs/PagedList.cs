@@ -19,8 +19,7 @@ public record PagedList<T>
     }
 
     public PagedList(IEnumerable<T> items, int totalCount, PaginationParams paginationParams)
-        : this(items, totalCount, paginationParams.PageSize, paginationParams.PageSize) { }
-
+        : this(items, totalCount, paginationParams.PageNumber, paginationParams.PageSize) { }
     /// <summary>
     /// Parameterless constructor required for JSON deserialization (System.Text.Json / Newtonsoft)
     /// </summary>

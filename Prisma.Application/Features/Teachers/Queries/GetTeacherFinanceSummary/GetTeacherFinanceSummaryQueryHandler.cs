@@ -8,7 +8,7 @@ using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Teachers;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
-namespace Prisma.Application.Features.Teachers.Queries.GetTeacherFinanceSummaryQuery;
+namespace Prisma.Application.Features.Teachers.Queries.GetTeacherFinanceSummary;
 
 internal sealed class GetTeacherFinanceSummaryQueryHandler(
     IUnitOfWork unitOfWork,
@@ -18,8 +18,10 @@ internal sealed class GetTeacherFinanceSummaryQueryHandler(
     private const int TrailingMonths = 6;
 
     // Only the two columns the summary needs.
-    private static readonly Expression<Func<Payment, RevenueRow>> Selector = p =>
-        new RevenueRow(p.Money, p.PaidAt);
+    private static readonly Expression<Func<Payment, RevenueRow>> Selector = p => new RevenueRow(
+        p.Money,
+        p.PaidAt
+    );
 
     public async Task<Result<FinanceSummaryDto>> Handle(
         GetTeacherFinanceSummaryQuery request,
@@ -45,9 +47,7 @@ internal sealed class GetTeacherFinanceSummaryQueryHandler(
             .ToList();
 
         decimal MonthSum(DateTime month) =>
-            rows.Where(r =>
-                    r.PaidAt is { } d && d.Year == month.Year && d.Month == month.Month
-                )
+            rows.Where(r => r.PaidAt is { } d && d.Year == month.Year && d.Month == month.Month)
                 .Sum(r => r.Amount);
 
         var thisMonth = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
@@ -58,11 +58,10 @@ internal sealed class GetTeacherFinanceSummaryQueryHandler(
         var monthRevenue = Math.Round(MonthSum(thisMonth), 2);
         var previousRevenue = Math.Round(MonthSum(thisMonth.AddMonths(-1)), 2);
 
-        var growth = previousRevenue > 0
-            ? Math.Round((monthRevenue - previousRevenue) / previousRevenue, 4)
-            : monthRevenue > 0
-                ? 1m
-                : 0m;
+        var growth =
+            previousRevenue > 0 ? Math.Round((monthRevenue - previousRevenue) / previousRevenue, 4)
+            : monthRevenue > 0 ? 1m
+            : 0m;
 
         var monthly = Enumerable
             .Range(0, TrailingMonths)

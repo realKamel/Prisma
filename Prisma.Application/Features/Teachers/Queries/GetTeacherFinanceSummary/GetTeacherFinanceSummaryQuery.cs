@@ -1,19 +1,19 @@
 ﻿using Ardalis.Result;
 using Prisma.Application.Abstractions.Messaging;
 
-namespace Prisma.Application.Features.Teachers.Queries.GetTeacherFinanceSummaryQuery;
+namespace Prisma.Application.Features.Teachers.Queries.GetTeacherFinanceSummary;
 
-public record GetTeacherFinanceSummaryQuery : IQuery<Result<FinanceSummaryDto>>;
+public sealed record GetTeacherFinanceSummaryQuery : IQuery<Result<FinanceSummaryDto>>;
 
-public record MonthlyRevenuePointDto(int Year, int Month, decimal Amount, bool IsCurrent);
+public sealed record MonthlyRevenuePointDto(int Year, int Month, decimal Amount, bool IsCurrent);
 
 /// <summary>PlatformFeeRate and MonthGrowthPercent are fractions: 0.15 means 15%.</summary>
-public record FinanceSummaryDto(
+public sealed record FinanceSummaryDto(
     decimal TotalRevenue,
     decimal MonthRevenue,
     decimal MonthGrowthPercent,
     decimal PlatformFeeRate,
     decimal PlatformFeeAmount,
     decimal NetProfit,
-    List<MonthlyRevenuePointDto> MonthlyRevenue
+    IList<MonthlyRevenuePointDto> MonthlyRevenue
 );

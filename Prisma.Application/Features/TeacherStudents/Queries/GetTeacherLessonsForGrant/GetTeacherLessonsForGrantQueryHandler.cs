@@ -44,7 +44,7 @@ public class GetTeacherLessonsForGrantQueryHandler(
 
         var lessons = await lessonRepo.ListAsync(
             new LessonWithProjectionSpec<LessonForGrantDto>(
-                userId.Value,
+                userId,
                 l => new LessonForGrantDto(l.Id, l.Title ?? "—", l.Sections.Count.ToString())
             ),
             cancellationToken

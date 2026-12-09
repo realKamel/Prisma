@@ -1,15 +1,18 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.DTOs;
 
 namespace Prisma.Application.Features.Teachers.Queries.GetTeacherFinancesQuery;
 
-public record GetTeacherFinancesQuery : IRequest<Result<List<RawTransactionDto>>>;
+public record GetTeacherFinancesQuery(PaginationParams Pagination)
+    : IQuery<Result<PagedList<TransactionDto>>>;
 
-public record RawTransactionDto(
+public record TransactionDto(
     string Id,
     string StudentName,
     string LessonTitle,
     MoneyDto Money,
+    decimal PlatformFee,
+    decimal NetAmount,
     DateTimeOffset? Date
 );

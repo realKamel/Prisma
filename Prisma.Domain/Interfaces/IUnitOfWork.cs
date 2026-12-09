@@ -10,5 +10,4 @@ public interface IUnitOfWork
         where TKey : struct;
 
     Task<int> SaveChangesAsync(CancellationToken ct);
-    void ClearChangeTracker();
 }

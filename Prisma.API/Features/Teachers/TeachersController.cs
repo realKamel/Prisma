@@ -21,6 +21,7 @@ using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboard.GetTeache
 using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboard.GetTeacherDashboardGraph;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboardStatus;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherFinancesQuery;
+using Prisma.Application.Features.Teachers.Queries.GetTeacherFinanceSummaryQuery;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherLessonsQuery;
 using Prisma.Application.Features.Teachers.Queries.GetTeachersQuery;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherStatsQuery;
@@ -82,14 +83,22 @@ public sealed class TeachersController(ISender mediator) : ApiController
     }
 
     [HttpGet("finances")]
-    [ProducesResponseType<Result<List<RawTransactionDto>>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<Result<PagedList<TransactionDto>>>(StatusCodes.Status200OK)]
     [ExpectedFailures(ResultStatus.CriticalError, ResultStatus.Unauthorized)]
-    public async Task<Result<List<RawTransactionDto>>> GetTeacherFinances(CancellationToken token)
+    public async Task<Result<PagedList<TransactionDto>>> GetTeacherFinances(
+        [FromQuery] PaginationParams pagination,
+        CancellationToken token
+    )
     {
-        var result = await mediator.Send(new GetTeacherFinancesQuery(), token);
-        return result;
+        return await mediator.Send(new GetTeacherFinancesQuery(pagination), token);
     }
-
+    [HttpGet("finances/summary")]
+    [ProducesResponseType<Result<FinanceSummaryDto>>(StatusCodes.Status200OK)]
+    [ExpectedFailures(ResultStatus.CriticalError, ResultStatus.Unauthorized)]
+    public async Task<Result<FinanceSummaryDto>> GetTeacherFinanceSummary(CancellationToken token) 
+    {
+        return await mediator.Send(new GetTeacherFinanceSummaryQuery(), token);
+    }
     [HttpGet]
     [ProducesResponseType(typeof(Result<List<TeacherDto>>), StatusCodes.Status200OK)]
     public async Task<Result<List<TeacherDto>>> GetTeachers()

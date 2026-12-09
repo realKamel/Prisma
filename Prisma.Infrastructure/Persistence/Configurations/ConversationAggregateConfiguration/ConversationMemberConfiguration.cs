@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Prisma.Domain.Aggregates.ChatAggregate;
 
-namespace Prisma.Infrastructure.Persistence.Configurations;
+namespace Prisma.Infrastructure.Persistence.Configurations.ConversationAggregateConfiguration;
 
 internal sealed class ConversationMemberConfiguration : IEntityTypeConfiguration<ConversationMember>
 {

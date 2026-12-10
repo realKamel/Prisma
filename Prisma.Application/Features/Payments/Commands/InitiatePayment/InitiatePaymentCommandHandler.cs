@@ -1,22 +1,28 @@
-﻿using MediatR;
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
-namespace Prisma.Application.Features.Payments.InitiatePayment;
+namespace Prisma.Application.Features.Payments.Commands.InitiatePayment;
 
 internal sealed class InitiatePaymentCommandHandler(IServiceProvider sp, IUnitOfWork unitOfWork)
-    : IRequestHandler<InitiatePaymentCommand, InitiatePaymentResult>
+    : ICommandHandler<InitiatePaymentCommand, InitiatePaymentResult>
 {
-    public async Task<InitiatePaymentResult> Handle(InitiatePaymentCommand request, CancellationToken ct)
+    public async Task<InitiatePaymentResult> Handle(
+        InitiatePaymentCommand request,
+        CancellationToken ct
+    )
     {
         var key = request.Method.ToString().ToLower();
         var paymentService = sp.GetRequiredKeyedService<IPaymentService>(key);
 
         var (clientSecret, publicKey, paymobOrderId) = await paymentService.GetPaymentKeyAsync(
-            request.AmountCents, request.Email, request.FirstName, request.LastName
+            request.AmountCents,
+            request.Email,
+            request.FirstName,
+            request.LastName
         );
 
         var paymentRepo = unitOfWork.GetOrCreateRepository<Payment, int>();
@@ -30,7 +36,7 @@ internal sealed class InitiatePaymentCommandHandler(IServiceProvider sp, IUnitOf
             Money = amountResult,
             Status = PaymentStatus.Pending,
             StudentId = request.StudentId,
-            LessonId = request.LessonId
+            LessonId = request.LessonId,
         };
 
         await paymentRepo.AddAsync(payment, ct);

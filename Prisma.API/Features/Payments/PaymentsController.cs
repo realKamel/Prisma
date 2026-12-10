@@ -8,13 +8,13 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Prisma.API.Common;
 using Prisma.API.Common.RateLimitConfigurations;
-using Prisma.Application.Features.Payments.HandleCallback;
-using Prisma.Application.Features.Payments.InitiatePayment;
+using Prisma.Application.Features.Payments.Commands.HandlePaymentCallback;
+using Prisma.Application.Features.Payments.Commands.InitiatePayment;
 using Prisma.Infrastructure.Services.PaymentService;
 
 namespace Prisma.API.Features.Payments;
 
-public class PaymentsController(IMediator mediator, IOptions<PaymobSettings> options)
+public sealed class PaymentsController(ISender mediator, IOptions<PaymobSettings> options)
     : ApiController
 {
     private readonly PaymobSettings _settings = options.Value;

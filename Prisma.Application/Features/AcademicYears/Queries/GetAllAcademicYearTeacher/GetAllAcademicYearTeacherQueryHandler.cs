@@ -6,7 +6,7 @@ using Prisma.Application.Features.AcademicYears.Dtos;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.AcademicYearTeacher;
 
-namespace Prisma.Application.Features.AcademicYearTeacher.Queries.GetAllAcademicYearTeacher;
+namespace Prisma.Application.Features.AcademicYears.Queries.GetAllAcademicYearTeacher;
 
 internal sealed class GetAllAcademicYearTeacherQueryHandler(
     IUnitOfWork unitOfWork,

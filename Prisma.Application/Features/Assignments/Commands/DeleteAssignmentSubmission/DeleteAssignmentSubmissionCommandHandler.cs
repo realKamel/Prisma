@@ -2,12 +2,11 @@
 using MediatR;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.ObjectStorage;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
 
-namespace Prisma.Application.Features.AssignmentSubmissions.Commands.DeleteAssignmentSubmission;
+namespace Prisma.Application.Features.Assignments.Commands.DeleteAssignmentSubmission;
 
 public class DeleteAssignmentSubmissionCommandHandler(
     IUnitOfWork unitOfWork,

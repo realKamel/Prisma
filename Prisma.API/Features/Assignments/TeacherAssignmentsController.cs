@@ -69,4 +69,4 @@ public class TeacherAssignmentsController(ISender sender) : ApiController
     }
 }
 
-public record GradeSubmissionRequest(int Score, string? Note);
+public sealed record GradeSubmissionRequest(int Score, string? Note);

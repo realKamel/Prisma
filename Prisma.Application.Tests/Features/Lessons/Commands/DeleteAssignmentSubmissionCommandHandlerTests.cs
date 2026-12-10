@@ -4,7 +4,7 @@ using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.ObjectStorage;
 using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Features.AssignmentSubmissions.Commands.DeleteAssignmentSubmission;
+using Prisma.Application.Features.Assignments.Commands.DeleteAssignmentSubmission;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;

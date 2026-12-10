@@ -5,7 +5,7 @@ using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.ObjectStorage;
 using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Features.AssignmentSubmissions.Commands.SubmitAssignment;
+using Prisma.Application.Features.Assignments.Commands.SubmitAssignment;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Interfaces;

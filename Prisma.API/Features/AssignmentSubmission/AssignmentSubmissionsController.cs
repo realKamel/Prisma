@@ -5,15 +5,15 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Prisma.API.Common;
 using Prisma.API.Common.RateLimitConfigurations;
-using Prisma.Application.Features.AssignmentSubmissions.Queries.GetAssignmentSubmission;
-using Prisma.Application.Features.AssignmentSubmissions.Commands.DeleteAssignmentSubmission;
-using Prisma.Application.Features.AssignmentSubmissions.Commands.SubmitAssignment;
+using Prisma.Application.Features.Assignments.Commands.DeleteAssignmentSubmission;
+using Prisma.Application.Features.Assignments.Commands.SubmitAssignment;
+using Prisma.Application.Features.Assignments.Queries.GetAssignmentSubmission;
 
 namespace Prisma.API.Features.AssignmentSubmission;
 
 [Route("api/v{version:apiVersion}/lessons/{lessonId:Guid}/assignment-submission")]
 [EnableRateLimiting(RateLimitPolicies.UserWrite)]
-public class AssignmentSubmissionsController(IMediator mediator) : ApiController
+public sealed class AssignmentSubmissionsController(ISender mediator) : ApiController
 {
     [HttpGet]
     [ExpectedFailures(ResultStatus.Unauthorized, ResultStatus.NotFound)]
@@ -50,6 +50,9 @@ public class AssignmentSubmissionsController(IMediator mediator) : ApiController
     )]
     public async Task<Result> DeleteSubmission(Guid lessonId, CancellationToken cancellationToken)
     {
-        return await mediator.Send(new DeleteAssignmentSubmissionCommand(lessonId), cancellationToken);
+        return await mediator.Send(
+            new DeleteAssignmentSubmissionCommand(lessonId),
+            cancellationToken
+        );
     }
 }

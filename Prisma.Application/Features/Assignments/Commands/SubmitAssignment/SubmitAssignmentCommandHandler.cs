@@ -2,12 +2,11 @@
 using MediatR;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.ObjectStorage;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
 
-namespace Prisma.Application.Features.AssignmentSubmissions.Commands.SubmitAssignment;
+namespace Prisma.Application.Features.Assignments.Commands.SubmitAssignment;
 
 internal sealed class SubmitAssignmentCommandHandler(
     IUnitOfWork unitOfWork,
@@ -24,7 +23,7 @@ internal sealed class SubmitAssignmentCommandHandler(
 
         if (studentId is null)
         {
-            return Result.Unauthorized("سجل دخولك اولا");
+            return Result.Unauthorized();
         }
 
         var assignmentRepo = unitOfWork.GetOrCreateRepository<Assignment, int>();

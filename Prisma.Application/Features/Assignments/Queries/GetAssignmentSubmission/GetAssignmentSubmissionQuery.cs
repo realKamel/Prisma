@@ -1,9 +1,10 @@
 ﻿using Ardalis.Result;
 using MediatR;
 
-namespace Prisma.Application.Features.AssignmentSubmissions.Queries.GetAssignmentSubmission;
+namespace Prisma.Application.Features.Assignments.Queries.GetAssignmentSubmission;
 
-public sealed record GetAssignmentSubmissionQuery(Guid LessonId) : IRequest<Result<AssignmentSubmissionDto?>>;
+public sealed record GetAssignmentSubmissionQuery(Guid LessonId)
+    : IRequest<Result<AssignmentSubmissionDto?>>;
 
 public sealed class AssignmentSubmissionDto
 {

@@ -6,7 +6,7 @@ using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
 
-namespace Prisma.Application.Features.AssignmentSubmissions.Queries.GetAssignmentSubmission;
+namespace Prisma.Application.Features.Assignments.Queries.GetAssignmentSubmission;
 
 public sealed class GetAssignmentSubmissionQueryHandler(
     IUnitOfWork unitOfWork,

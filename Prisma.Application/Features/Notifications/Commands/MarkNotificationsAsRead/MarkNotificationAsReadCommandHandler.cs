@@ -6,7 +6,7 @@ using Prisma.Domain.Interfaces;
 
 namespace Prisma.Application.Features.Notifications.Commands.MarkNotificationsAsRead;
 
-internal sealed class MarkNotificationsAsReadCommandHandler(
+internal sealed class MarkNotificationAsReadCommandHandler(
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUserService,
     TimeProvider timeProvider
@@ -22,21 +22,20 @@ internal sealed class MarkNotificationsAsReadCommandHandler(
             return Result.Unauthorized();
         }
 
-        var notificationRepository = unitOfWork.GetOrCreateRepository<Notification, Guid>();
+        var recipientRepository = unitOfWork.GetOrCreateRepository<NotificationRecipient, Guid>();
 
-        var notification = await notificationRepository.GetByIdAsync(
+        var recipient = await recipientRepository.GetByIdAsync(
             request.NotificationId,
             cancellationToken
         );
 
-        // Someone else's notification is reported as missing rather than forbidden,
-        // so the endpoint cannot be used to probe which ids exist.
-        if (notification is null || notification.UserId != currentUserService.UserId.Value)
+        // Hide notifications belonging to other users.
+        if (recipient is null || recipient.RecipientId != currentUserService.UserId.Value)
         {
             return Result.NotFound();
         }
 
-        notification.MarkAsRead(timeProvider.GetUtcNow());
+        recipient.MarkAsRead(timeProvider.GetUtcNow());
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

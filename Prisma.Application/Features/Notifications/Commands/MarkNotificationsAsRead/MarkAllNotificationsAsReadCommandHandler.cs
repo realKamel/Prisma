@@ -23,10 +23,12 @@ internal sealed class MarkAllNotificationsAsReadCommandHandler(
             return Result.Unauthorized();
         }
 
-        var repository = unitOfWork.GetOrCreateRepository<Notification, Guid>();
+        var recipientId = currentUserService.UserId.Value;
+
+        var repository = unitOfWork.GetOrCreateRepository<NotificationRecipient, Guid>();
 
         var unread = await repository.ListAsync(
-            new UnreadNotificationsOfUserSpec(currentUserService.UserId.Value),
+            new UnreadNotificationsOfRecipientSpec(recipientId),
             cancellationToken
         );
 
@@ -37,9 +39,9 @@ internal sealed class MarkAllNotificationsAsReadCommandHandler(
 
         var readAt = timeProvider.GetUtcNow();
 
-        foreach (var notification in unread)
+        foreach (var recipient in unread)
         {
-            notification.MarkAsRead(readAt);
+            recipient.MarkAsRead(readAt);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

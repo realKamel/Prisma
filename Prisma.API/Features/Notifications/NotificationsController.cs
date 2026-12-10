@@ -18,13 +18,24 @@ public sealed class NotificationsController(ISender mediator) : ApiController
     public async Task<
         Result<CursorPagedList<NotificationDto, NotificationsQueryCursor>>
     > GetNotifications(
-        [FromQuery] DateTimeOffset? before,
+        [FromQuery] DateTimeOffset? beforeCreatedAt,
+        [FromQuery] Guid? beforeNotificationId,
         [FromQuery] int pageSize = 30,
         CancellationToken cancellationToken = default
     )
     {
+        NotificationsQueryCursor? cursor = null;
+
+        if (beforeCreatedAt.HasValue && beforeNotificationId.HasValue)
+        {
+            cursor = new NotificationsQueryCursor(
+                beforeCreatedAt.Value,
+                beforeNotificationId.Value
+            );
+        }
+
         return await mediator.Send(
-            new GetUserNotificationsQuery(before, pageSize),
+            new GetUserNotificationsQuery(cursor, pageSize),
             cancellationToken
         );
     }

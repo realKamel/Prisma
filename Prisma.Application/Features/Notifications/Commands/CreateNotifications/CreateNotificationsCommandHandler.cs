@@ -23,24 +23,24 @@ internal sealed class CreateNotificationsHandler(IUnitOfWork unitOfWork, IMessag
             return Result.Success();
         }
 
-        var notifications = userIds
-            .Select(userId =>
-                Notification.Create(
-                    userId,
-                    type: NotificationType.Announcement,
-                    request.Title,
-                    request.Message,
-                    request.WorkspaceId,
-                    request.Data
-                )
-            )
-            .ToArray();
+        var notificationResult = Notification.Create(
+            type: NotificationType.Announcement,
+            request.Title,
+            request.Message,
+            userIds,
+            request.Data
+        );
 
-        unitOfWork.GetOrCreateRepository<Notification, Guid>().AddRange(notifications);
+        if (!notificationResult.IsSuccess)
+        {
+            return notificationResult.Map();
+        }
+
+        unitOfWork.GetOrCreateRepository<Notification, Guid>().Add(notificationResult.Value);
 
         //FIXME: failure cases ?
         await messageBus.PublishAsync(
-            new DeliverNotificationsRequest([.. notifications.Select(x => x.Id)])
+            new DeliverNotificationsRequest([notificationResult.Value.Id])
         );
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -28,20 +28,35 @@ internal sealed class GetUserNotificationsQueryHandler(
             return Result.Unauthorized();
         }
 
-        var userId = currentUserService.UserId.Value;
+        var recipientId = currentUserService.UserId.Value;
 
-        var query = appDbContext.Entity<Notification, Guid>().Where(x => x.UserId == userId);
+        IQueryable<NotificationRecipient> query = appDbContext
+            .Entity<NotificationRecipient, Guid>()
+            .Where(x => x.RecipientId == recipientId);
 
-        if (request.Before.HasValue)
+        if (request.Before is { } cursor)
         {
-            query = query.Where(x => x.CreatedAt < request.Before.Value);
+            query = query.Where(x =>
+                x.Notification.CreatedAt < cursor.CreatedAt
+                || (
+                    x.Notification.CreatedAt == cursor.CreatedAt
+                    && x.NotificationId.CompareTo(cursor.NotificationId) < 0
+                )
+            );
         }
 
         var items = await query
-            .OrderByDescending(x => x.CreatedAt)
-            .ThenByDescending(x => x.Id)
+            .OrderByDescending(x => x.Notification.CreatedAt)
+            .ThenByDescending(x => x.NotificationId)
             .Take(request.PageSize + 1)
-            .Select(x => x.ToNotificationDto())
+            .Select(x => new NotificationDto(
+                x.Notification.Id,
+                x.Notification.Type,
+                x.Notification.Title,
+                x.Notification.Message,
+                x.Notification.CreatedAt,
+                x.ReadAt
+            ))
             .ToListAsync(cancellationToken);
 
         var hasMore = items.Count > request.PageSize;
@@ -55,9 +70,11 @@ internal sealed class GetUserNotificationsQueryHandler(
 
         var nextCursor =
             hasMore && lastItem is not null
-                ? new NotificationsQueryCursor(lastItem.CreatedAt)
+                ? new NotificationsQueryCursor(lastItem.CreatedAt!.Value, lastItem.Id)
                 : null;
 
-        return new CursorPagedList<NotificationDto, NotificationsQueryCursor>(items, nextCursor);
+        return Result.Success(
+            new CursorPagedList<NotificationDto, NotificationsQueryCursor>(items, nextCursor)
+        );
     }
 }

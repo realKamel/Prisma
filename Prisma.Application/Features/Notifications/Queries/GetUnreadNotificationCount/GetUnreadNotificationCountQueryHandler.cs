@@ -22,11 +22,11 @@ internal sealed class GetUnreadNotificationCountQueryHandler(
             return Result.Unauthorized();
         }
 
-        var userId = currentUserService.UserId.Value;
+        var recipientId = currentUserService.UserId.Value;
 
         var count = await appDbContext
-            .Entity<Notification, Guid>()
-            .CountAsync(x => x.UserId == userId && x.ReadAt == null, cancellationToken);
+            .Entity<NotificationRecipient, Guid>()
+            .CountAsync(x => x.RecipientId == recipientId && x.ReadAt == null, cancellationToken);
 
         return Result.Success(count);
     }

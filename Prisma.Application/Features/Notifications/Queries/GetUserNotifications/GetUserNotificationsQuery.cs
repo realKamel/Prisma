@@ -5,7 +5,9 @@ using Prisma.Application.Features.Notifications.DTOs;
 
 namespace Prisma.Application.Features.Notifications.Queries.GetUserNotifications;
 
-public sealed record NotificationsQueryCursor(DateTimeOffset? CreatedAt);
+public sealed record NotificationsQueryCursor(DateTimeOffset CreatedAt, Guid NotificationId);
 
-public sealed record GetUserNotificationsQuery(DateTimeOffset? Before = null, int PageSize = 30)
-    : IQuery<Result<CursorPagedList<NotificationDto, NotificationsQueryCursor>>>;
+public sealed record GetUserNotificationsQuery(
+    NotificationsQueryCursor? Before = null,
+    int PageSize = 30
+) : IQuery<Result<CursorPagedList<NotificationDto, NotificationsQueryCursor>>>;

@@ -1,25 +1,18 @@
 using Ardalis.Result;
-using MediatR;
+using Prisma.Application.Abstractions.Messaging;
+using Prisma.Application.Common.DTOs;
 
 namespace Prisma.Application.Features.Assistants.Queries.GetAssistantDetailedLogs;
 
-public record GetAssistantDetailedLogsQuery(int Take)
-    : IRequest<Result<GetAssistantDetailedLogsResponseDto>>;
-
-public record GetAssistantDetailedLogsResponseDto(
-    DashboardMetaDto Meta,
-    IList<DetailedLogItemDto> Logs
-);
-
-public record DashboardMetaDto(int TotalThisMonth, int Granted, int Revoked, int SuccessRate);
+public record GetAssistantDetailedLogsQuery(PaginationParams Pagination, string? Type)
+    : IQuery<Result<PagedList<DetailedLogItemDto>>>;
 
 public record DetailedLogItemDto(
     long Id,
-    string Type,
-    string Detail,
-    string Sub,
-    string Student,
-    string Grade,
-    DateTimeOffset Time,
-    bool Ok
+    string Area,
+    string Entity,
+    string? Action,
+    string? Student,
+    string? Grade,
+    DateTimeOffset Time
 );

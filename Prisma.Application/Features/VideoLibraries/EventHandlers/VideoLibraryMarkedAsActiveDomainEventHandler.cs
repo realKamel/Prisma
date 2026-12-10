@@ -50,13 +50,13 @@ public static class VideoLibraryMarkedAsActiveDomainEventHandler
         }
 
         var notifications = new List<Notification>();
-
+        var recipientIds = new HashSet<Guid>() { videoLibrary.TeacherId };
         notifications.Add(
             Notification.Create(
-                videoLibrary.TeacherId,
                 NotificationType.Announcement,
                 "Video Library Provisioning Completed",
-                $"All things is set up for Video Library of Workspace/Teacher: {teacher.FullName.DisplayName} have been processed successfully. Video Library ready & Active"
+                $"All things is set up for Video Library of Workspace/Teacher: {teacher.FullName.DisplayName} have been processed successfully. Video Library ready & Active",
+                recipientIds
             )
         );
 

@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Prisma.Domain.Aggregates.NotificationAggregate;
 
-namespace Prisma.Infrastructure.Persistence.Configurations;
+namespace Prisma.Infrastructure.Persistence.Configurations.NotificationAggregateConfiguration;
 
 internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 {
@@ -14,27 +14,13 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
 
         builder.Property(x => x.Id).ValueGeneratedNever();
 
-        // Cursor pagination and unread aggregation both filter by conversation,
-        // then walk  newest-first.
-        builder
-            .HasIndex(x => new
-            {
-                x.UserId,
-                x.CreatedAt,
-                x.Id,
-            })
-            .IsDescending(false, true, true);
-
         builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(100).IsRequired();
 
-        builder
-            .HasIndex(x => new
-            {
-                x.WorkspaceId,
-                x.CreatedAt,
-                x.Id,
-            })
-            .IsDescending(false, true, true);
+        builder.Property(x => x.Title).HasMaxLength(Notification.MaxTitleLength).IsRequired();
+
+        builder.Property(x => x.Message).HasMaxLength(Notification.MaxMessageLength).IsRequired();
+
+        builder.Property(x => x.Data).HasMaxLength(Notification.MaxDataLength);
 
         builder.HasQueryFilter(x => !x.IsDeleted);
     }

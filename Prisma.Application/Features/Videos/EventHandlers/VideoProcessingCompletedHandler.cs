@@ -52,14 +52,14 @@ public static class VideoProcessingCompletedHandler
         }
 
         var notifications = new List<Notification>();
+        var recipientIds = new HashSet<Guid> { lesson.TeacherId.Value };
 
         notifications.Add(
             Notification.Create(
-                lesson.TeacherId.Value,
                 NotificationType.VideoProcessingCompleted,
                 "Lesson processing completed",
                 $"All videos in your lesson '{lesson.Title}' have been processed successfully. Your lesson is ready.",
-                lesson.TeacherId
+                recipientIds
             )
         );
 

@@ -36,13 +36,15 @@ public static class FileMarkedAsAvailableDomainEventHandler
 
         var fileName = fileObject.FileName;
 
+        var recipientIds = new HashSet<Guid> { teacherId };
+
         var notifications = new List<Notification>
         {
             Notification.Create(
-                teacherId,
                 NotificationType.FileProcessingMarkedFileAvailable,
                 $"{fileName} is processed",
-                "file processing is completed and is ready to be published with its lesson"
+                "file processing is completed and is ready to be published with its lesson",
+                recipientIds
             ),
         };
 

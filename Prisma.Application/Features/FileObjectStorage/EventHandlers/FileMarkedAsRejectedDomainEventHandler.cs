@@ -34,19 +34,26 @@ public static class FileMarkedAsRejectedDomainEventHandler
 
         var fileName = fileObject.FileName;
 
-        var notification = Notification.Create(
-            teacherId,
+        var recipientIds = new HashSet<Guid> { teacherId };
+
+        var notificationResult = Notification.Create(
             NotificationType.FileProcessingFailed,
             $"{fileName} couldn't be processed",
-            "Something went wrong while processing your file. Please upload it again."
+            "Something went wrong while processing your file. Please upload it again.",
+            recipientIds
         );
+
+        if (!notificationResult.IsSuccess)
+        {
+            //TODO: should be handler
+        }
 
         var notificationsRepository = unitOfWork.GetOrCreateRepository<Notification, Guid>();
 
-        notificationsRepository.Add(notification);
+        notificationsRepository.Add(notificationResult);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new DeliverNotificationsRequest([notification.Id]);
+        return new DeliverNotificationsRequest([notificationResult.Value.Id]);
     }
 }

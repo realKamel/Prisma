@@ -25,12 +25,23 @@ public static class DeliverNotificationsEventHandler
         }
 
         var notifications = await readonlyAppDbContext
-            .Entity<Notification, Guid>()
-            .Where(n => message.NotificationIds.Contains(n.Id))
-            .Select(n => new { n.UserId, Notification = n.ToNotificationDto() })
+            .Entity<NotificationRecipient, Guid>()
+            .Where(x => message.NotificationIds.Contains(x.NotificationId))
+            .Select(x => new
+            {
+                x.RecipientId,
+                Notification = new NotificationDto(
+                    x.Notification.Id,
+                    x.Notification.Type,
+                    x.Notification.Title,
+                    x.Notification.Message,
+                    x.Notification.CreatedAt,
+                    x.ReadAt
+                ),
+            })
             .ToListAsync(cancellationToken);
 
-        var lookup = notifications.ToLookup(x => x.UserId);
+        var lookup = notifications.ToLookup(x => x.RecipientId);
 
         await Task.WhenAll(
             lookup.Select(group =>

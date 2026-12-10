@@ -13,15 +13,17 @@ public sealed record NotificationDto(
 
 internal static class NotificationMapperHelper
 {
-    public static NotificationDto ToNotificationDto(this Notification notification)
+    public static NotificationDto ToNotificationDto(this NotificationRecipient recipient)
     {
+        var notification = recipient.Notification;
+
         return new NotificationDto(
             Id: notification.Id,
             Type: notification.Type,
             Title: notification.Title,
             Message: notification.Message,
             CreatedAt: notification.CreatedAt,
-            ReadAt: notification.ReadAt
+            ReadAt: recipient.ReadAt
         );
     }
 }

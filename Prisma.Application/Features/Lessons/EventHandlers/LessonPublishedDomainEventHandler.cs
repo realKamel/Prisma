@@ -1,4 +1,3 @@
-using Prisma.Application.Abstractions.Notification;
 using Prisma.Application.Features.Notifications.DTOs;
 using Prisma.Domain.Aggregates.NotificationAggregate;
 using Prisma.Domain.DomainEvents.LessonEvents;
@@ -35,20 +34,26 @@ public static class LessonPublishedDomainEventHandler
             throw new InvalidOperationException("Lesson Must be connected to workspace/teacher");
         }
 
-        var notification = Notification.Create(
-            lesson.TeacherId.Value,
+        var recipientIds = new HashSet<Guid> { lesson.TeacherId.Value };
+
+        var notificationResult = Notification.Create(
             NotificationType.LessonPublished,
             "Lesson is published",
             $"lesson is :{lesson.Title} is published and available for the entier workspace",
-            lesson.TeacherId
+            recipientIds
         );
+
+        if (!notificationResult.IsSuccess)
+        {
+            //TODO: should be handler
+        }
 
         var notificationRepo = unitOfWork.GetOrCreateRepository<Notification, Guid>();
 
-        notificationRepo.Add(notification);
+        notificationRepo.Add(notificationResult);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new DeliverNotificationsRequest([notification.Id]);
+        return new DeliverNotificationsRequest([notificationResult.Value.Id]);
     }
 }

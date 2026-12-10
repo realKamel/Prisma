@@ -2,7 +2,7 @@ using Ardalis.Specification;
 
 namespace Prisma.Domain.Aggregates.NotificationAggregate.Specifications;
 
-public class NotificationsByIdsSpec : Specification<Notification>
+public sealed class NotificationsByIdsSpec : Specification<Notification>
 {
     public NotificationsByIdsSpec(IReadOnlyCollection<Guid> guids)
     {

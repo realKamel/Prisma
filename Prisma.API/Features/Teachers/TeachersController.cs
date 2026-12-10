@@ -12,6 +12,8 @@ using Prisma.Application.Features.Students.Queries.GetPaginatedLessonsCatalog;
 using Prisma.Application.Features.Students.Queries.GetPaginatedTeacherLessonsCatalog;
 using Prisma.Application.Features.Teachers.Commands.ActivateTeacher;
 using Prisma.Application.Features.Teachers.Commands.RequestProfilePictureUpload;
+using Prisma.Application.Features.Teachers.Commands.RetryVideoLibraryCreation;
+using Prisma.Application.Features.Teachers.Commands.RetryVideoProviderConfiguration;
 using Prisma.Application.Features.Teachers.Commands.SuspendTeacher;
 using Prisma.Application.Features.Teachers.Commands.UpdateMyProfile;
 using Prisma.Application.Features.Teachers.Profile;
@@ -20,11 +22,12 @@ using Prisma.Application.Features.Teachers.Queries.GetPublicTeacherProfile;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboard.GetTeacherDashboardData;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboard.GetTeacherDashboardGraph;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherDashboardStatus;
-using Prisma.Application.Features.Teachers.Queries.GetTeacherFinancesQuery;
+using Prisma.Application.Features.Teachers.Queries.GetTeacherFinances;
 using Prisma.Application.Features.Teachers.Queries.GetTeacherFinanceSummary;
-using Prisma.Application.Features.Teachers.Queries.GetTeacherLessonsQuery;
-using Prisma.Application.Features.Teachers.Queries.GetTeachersQuery;
-using Prisma.Application.Features.Teachers.Queries.GetTeacherStatsQuery;
+using Prisma.Application.Features.Teachers.Queries.GetTeacherLessons;
+using Prisma.Application.Features.Teachers.Queries.GetTeachers;
+using Prisma.Application.Features.Teachers.Queries.GetTeacherStats;
+using Prisma.Application.Features.Teachers.Queries.TeacherOnboardingStatus;
 
 namespace Prisma.API.Features.Teachers;
 
@@ -189,5 +192,52 @@ public sealed class TeachersController(ISender mediator) : ApiController
     )
     {
         return await mediator.Send(command, ct);
+    }
+
+    [HttpPost("{teacherId:guid}/retry-video-provider-creation")]
+    public async Task<Result> RetryVideoLibraryConfiguration(
+        [FromRoute] Guid teacherId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await mediator.Send(
+            new RetryVideoLibraryCreationCommand(teacherId),
+            cancellationToken
+        );
+    }
+
+    [HttpPost("{teacherId:guid}/retry-video-provider-configuration")]
+    public async Task<Result> RetryVideoProviderConfiguration(
+        [FromRoute] Guid teacherId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await mediator.Send(
+            new RetryVideoProviderConfigurationCommand(teacherId),
+            cancellationToken
+        );
+    }
+
+    [HttpGet("teacher-onboarding-status")]
+    public async Task<
+        Result<PagedList<TeacherOnboardingStatusResponse>>
+    > GetTeacherOnboardingStatus(
+        [FromQuery] PaginationParams paginationParams,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await mediator.Send(
+            new GetAllTeacherOnboardingStatusQuery(paginationParams),
+            cancellationToken
+        );
+    }
+
+    [HttpGet("{teacherId:guid}/teacher-onboarding-status")]
+    public async Task<Result<TeacherOnboardingStatusResponse>> GetTeacherOnboardingStatus(
+        [FromRoute] Guid teacherId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await mediator.Send(new TeacherOnboardingStatusQuery(teacherId), cancellationToken);
     }
 }

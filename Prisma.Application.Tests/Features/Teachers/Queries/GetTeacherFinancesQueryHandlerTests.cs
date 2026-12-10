@@ -2,7 +2,7 @@ using Ardalis.Result;
 using FluentAssertions;
 using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Features.Teachers.Queries.GetTeacherFinancesQuery;
+using Prisma.Application.Features.Teachers.Queries.GetTeacherFinances;
 using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Teachers;

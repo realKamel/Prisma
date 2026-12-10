@@ -4,7 +4,7 @@ using NSubstitute;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.ObjectStorage;
 using Prisma.Application.Common.DTOs;
-using Prisma.Application.Features.Teachers.Queries.GetTeacherLessonsQuery;
+using Prisma.Application.Features.Teachers.Queries.GetTeacherLessons;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;

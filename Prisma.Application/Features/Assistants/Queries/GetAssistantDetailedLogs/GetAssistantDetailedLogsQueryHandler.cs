@@ -1,9 +1,8 @@
+using System.Linq.Expressions;
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
-using Prisma.Domain.Entities.EnrollmentAggregate;
-using Prisma.Domain.Entities.LessonAggregate;
+using Prisma.Application.Abstractions.Messaging;
+using Prisma.Application.Common.DTOs;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.AuditLogs;
@@ -13,9 +12,32 @@ namespace Prisma.Application.Features.Assistants.Queries.GetAssistantDetailedLog
 internal sealed class GetAssistantDetailedLogsQueryHandler(
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUserService
-) : IRequestHandler<GetAssistantDetailedLogsQuery, Result<GetAssistantDetailedLogsResponseDto>>
+) : IQueryHandler<GetAssistantDetailedLogsQuery, Result<PagedList<DetailedLogItemDto>>>
 {
-    public async Task<Result<GetAssistantDetailedLogsResponseDto>> Handle(
+    // AuditLog.TableName -> (permission area, entity shown).
+    // Child tables fold into their parent. Tables not listed here are never returned.
+    private static readonly Dictionary<string, (string Area, string Entity)> Tables = new()
+    {
+        // CanManageEnrollments
+        ["Student"] = ("enrollments", "Student"),
+        ["RedeemCode"] = ("enrollments", "RedeemCode"),
+        ["GeneratedCode"] = ("enrollments", "RedeemCode"),
+        // CanManageContent
+        ["Lesson"] = ("content", "Lesson"),
+        ["Section"] = ("content", "Lesson"),
+        ["Assignment"] = ("content", "Assignment"),
+        // CanEvaluateStudents
+        ["Quiz"] = ("evaluation", "Quiz"),
+        ["QuizAttempt"] = ("evaluation", "QuizAttempt"),
+        ["AssignmentSubmission"] = ("evaluation", "AssignmentSubmission"),
+        // CanViewReports
+        ["Report"] = ("reports", "Report"),
+    };
+
+    private static readonly Expression<Func<AuditLog, AssistantLogInfo>> Selector = l =>
+        new AssistantLogInfo(l.Id, l.Action, l.TableName, l.EntityId, l.CreatedAt);
+
+    public async Task<Result<PagedList<DetailedLogItemDto>>> Handle(
         GetAssistantDetailedLogsQuery request,
         CancellationToken cancellationToken
     )
@@ -29,129 +51,93 @@ internal sealed class GetAssistantDetailedLogsQueryHandler(
 
         var userEmail = currentUserService.Email ?? string.Empty;
 
+        // PaginationParams caps PageSize at 50 but doesn't stop 0 or negatives.
+        var pageNumber = Math.Max(1, request.Pagination.PageNumber);
+        var pageSize = Math.Max(1, request.Pagination.PageSize);
+
+        var area = request.Type?.Trim().ToLowerInvariant();
+        var tables = Tables
+            .Where(t => area is null || t.Value.Area == area)
+            .Select(t => t.Key)
+            .ToArray();
+
+        // Unknown area: no filter, same as "all".
+        if (tables.Length == 0)
+        {
+            tables = [.. Tables.Keys];
+        }
+
+        Expression<Func<AuditLog, bool>> filter = l =>
+            l.UserEmail == userEmail && l.TableName != null && tables.Contains(l.TableName);
+
         var auditLogRepository = unitOfWork.GetOrCreateRepository<AuditLog, long>();
 
-        var spec = new RecentAssistantLogsSpec(userEmail, request.Take);
+        var totalCount = await auditLogRepository.CountAsync(
+            new PagedLogsOrderByCreatedAtSpec<AssistantLogInfo>(filter, Selector),
+            cancellationToken
+        );
 
-        var logs = await auditLogRepository.ListAsync(spec, cancellationToken);
+        var logs = await auditLogRepository.ListAsync(
+            new PagedLogsOrderByCreatedAtSpec<AssistantLogInfo>(
+                filter,
+                Selector,
+                skip: (pageNumber - 1) * pageSize,
+                take: pageSize
+            ),
+            cancellationToken
+        );
 
         var studentRepository = unitOfWork.GetOrCreateRepository<Student, Guid>();
-        var enrollmentRepository = unitOfWork.GetOrCreateRepository<Enrollment, int>();
-        var lessonRepository = unitOfWork.GetOrCreateRepository<Lesson, int>();
 
-        var logItems = new List<DetailedLogItemDto>();
+        var items = new List<DetailedLogItemDto>();
 
         foreach (var log in logs)
         {
-            string type = "view";
-            string subText = log.Action ?? "عملية نظام";
-            string detailText = log.TableName ?? "ملف النظام";
-            string studentName = "—";
-            string gradeName = "";
+            var (logArea, entity) = Tables[log.TableName!];
+            string? studentName = null;
+            string? grade = null;
 
-            if (log.Action != null)
+            if (entity == "Student" && Guid.TryParse(log.EntityId, out var studentGuid))
             {
-                if (log.Action.Contains("Grant", StringComparison.OrdinalIgnoreCase))
+                var student = await studentRepository.FirstOrDefaultAsync(
+                    new StudentWithAcademicYearSpec(studentGuid),
+                    cancellationToken
+                );
+
+                if (student is not null)
                 {
-                    type = "grant";
-                    subText = "صلاحية نظام";
-                }
-                else if (log.Action.Contains("Revoke", StringComparison.OrdinalIgnoreCase))
-                {
-                    type = "revoke";
-                    subText = "إلغاء المنح";
-                }
-                else if (log.Action.Contains("Search", StringComparison.OrdinalIgnoreCase))
-                {
-                    type = "search";
+                    studentName = FullName(student);
+                    grade = student.AcademicYear?.Title;
                 }
             }
 
-            if (!string.IsNullOrEmpty(log.EntityId))
-            {
-                if (
-                    log.TableName?.Equals("Enrollment", StringComparison.OrdinalIgnoreCase) == true
-                    && int.TryParse(log.EntityId, out int enrollmentId)
-                )
-                {
-                    var enrollmentSpec = new EnrollmentWithStudentAndLessonSpec(enrollmentId);
-                    var enrollment = await enrollmentRepository.FirstOrDefaultAsync(
-                        enrollmentSpec,
-                        cancellationToken
-                    );
-
-                    if (enrollment != null)
-                    {
-                        if (enrollment.Student != null)
-                        {
-                            studentName =
-                                $"{enrollment.Student.FirstName} {enrollment.Student.LastName}".Trim();
-                            if (string.IsNullOrEmpty(studentName))
-                                studentName = enrollment.Student.UserName ?? "—";
-
-                            gradeName = enrollment.Student.AcademicYear?.Title ?? "";
-                        }
-
-                        detailText = enrollment.Lesson?.Title ?? detailText;
-
-                        if (enrollment.ExpiresAt.HasValue && type == "grant")
-                        {
-                            var days = (enrollment.ExpiresAt.Value - DateTimeOffset.UtcNow).Days;
-                            subText = days > 0 ? $"صلاحية {days} أيام" : "صلاحية محدودة";
-                        }
-                    }
-                }
-                else if (
-                    log.TableName?.Equals("Student", StringComparison.OrdinalIgnoreCase) == true
-                    && Guid.TryParse(log.EntityId, out Guid studentGuid)
-                )
-                {
-                    var studentSpec = new StudentWithAcademicYearSpec(studentGuid);
-                    var student = await studentRepository.FirstOrDefaultAsync(
-                        studentSpec,
-                        cancellationToken
-                    );
-
-                    if (student != null)
-                    {
-                        studentName = $"{student.FirstName} {student.LastName}".Trim();
-                        if (string.IsNullOrEmpty(studentName))
-                            studentName = student.UserName ?? "—";
-
-                        detailText = "ملف الطالب";
-                        subText = log.Action ?? "بيانات التسجيل";
-                        gradeName = student.AcademicYear?.Title ?? "";
-                    }
-                }
-            }
-
-            var logTime = log.CreatedAt ?? DateTimeOffset.UtcNow;
-
-            logItems.Add(
+            items.Add(
                 new DetailedLogItemDto(
                     Id: log.Id,
-                    Type: type,
-                    Detail: detailText,
-                    Sub: subText,
+                    Area: logArea,
+                    Entity: entity,
+                    Action: log.Action,
                     Student: studentName,
-                    Grade: gradeName,
-                    Time: logTime,
-                    Ok: true
+                    Grade: grade,
+                    Time: log.CreatedAt ?? DateTimeOffset.UtcNow
                 )
             );
         }
 
-        int totalThisMonth = logItems.Count;
-        int grantedCount = logItems.Count(l => l.Type == "grant");
-        int revokedCount = logItems.Count(l => l.Type == "revoke");
-        int successCount = logItems.Count(l => l.Ok);
-        int successRate =
-            totalThisMonth > 0 ? (int)Math.Round((double)successCount / totalThisMonth * 100) : 100;
+        return new PagedList<DetailedLogItemDto>(items, totalCount, pageNumber, pageSize);
+    }
 
-        var metaDto = new DashboardMetaDto(totalThisMonth, grantedCount, revokedCount, successRate);
-
-        return Result<GetAssistantDetailedLogsResponseDto>.Success(
-            new GetAssistantDetailedLogsResponseDto(metaDto, logItems)
-        );
+    private static string? FullName(Student student)
+    {
+        var name = $"{student.FirstName} {student.LastName}".Trim();
+        return name.Length > 0 ? name : student.UserName;
     }
 }
+
+public record AssistantLogInfo(
+    long Id,
+    string? Action,
+    string? TableName,
+    string? EntityId,
+    DateTimeOffset? CreatedAt
+);

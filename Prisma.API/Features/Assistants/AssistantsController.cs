@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Prisma.API.Common;
 using Prisma.API.Common.RateLimitConfigurations;
 using Prisma.Application.Common.Constants;
+using Prisma.Application.Common.DTOs;
 using Prisma.Application.Features.Assistants.Commands.CreateAssistant;
 using Prisma.Application.Features.Assistants.Commands.DeleteAssistant;
 using Prisma.Application.Features.Assistants.Commands.UpdateAssistantDetails;
@@ -88,12 +89,13 @@ public sealed class AssistantsController(ISender mediator) : ApiController
 
     [HttpGet("detailed-logs")]
     [ExpectedFailures(ResultStatus.Unauthorized, ResultStatus.Error)]
-    public async Task<Result<GetAssistantDetailedLogsResponseDto>> GetAssistantDetailedLogs(
-        [FromQuery] int take,
+    public async Task<Result<PagedList<DetailedLogItemDto>>> GetAssistantDetailedLogs(
+        [FromQuery] PaginationParams Pagination,
+        [FromQuery] string? Type,
         CancellationToken token
     )
     {
-        var query = new GetAssistantDetailedLogsQuery(take);
+        var query = new GetAssistantDetailedLogsQuery(Pagination, Type);
         return await mediator.Send(query, token);
     }
 }

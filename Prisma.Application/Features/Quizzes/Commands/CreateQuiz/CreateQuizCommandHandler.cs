@@ -1,7 +1,6 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Features.Quizzes.Dtos;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.QuizAggregate;
@@ -12,27 +11,29 @@ using Prisma.Domain.Specifications.Lessons;
 
 namespace Prisma.Application.Features.Quizzes.Commands.CreateQuiz;
 
-public class CreateQuizCommandHandler(
+public sealed class CreateQuizCommandHandler(
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUserService,
     IIdentityService identityService
-) : IRequestHandler<CreateQuizCommand, Result<TeacherQuizListItemDto>>
+) : ICommandHandler<CreateQuizCommand, Result<TeacherQuizListItemDto>>
 {
     public async Task<Result<TeacherQuizListItemDto>> Handle(
         CreateQuizCommand request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
-        var lessonRepo = unitOfWork.GetOrCreateRepository<Lesson, int>();
-        Lesson? lesson = null;
-
         var userId = currentUserService.UserId;
         if (userId is null)
+        {
             return Result.Unauthorized("User is not authenticated.");
+        }
 
-        var user = await identityService.FindByIdAsync(userId.Value, ct);
+        var user = await identityService.FindByIdAsync(userId.Value, cancellationToken);
+
         if (user is null)
+        {
             return Result.NotFound("User not found.");
+        }
 
         if (user is Assistant assistant)
         {
@@ -41,23 +42,31 @@ public class CreateQuizCommandHandler(
             userId = assistant.TeacherId;
         }
 
+        var lessonRepo = unitOfWork.GetOrCreateRepository<Lesson, int>();
+        Lesson? lesson = null;
+
         // if scope = LessonQuiz => Make sure lesson exsits and doesn't contain a quiz
         if (request.Scope == QuizScope.LessonQuiz)
         {
             lesson = await lessonRepo.FirstOrDefaultAsync(
                 new LessonByIdSpecification(request.LessonId!.Value),
-                ct
+                cancellationToken
             );
 
             if (lesson is null)
-                return Result<TeacherQuizListItemDto>.Error("الحصة غير موجودة");
+            {
+                return Result<TeacherQuizListItemDto>.NotFound("الحصة غير موجودة");
+            }
 
             if (lesson.QuizId.HasValue)
-                return Result<TeacherQuizListItemDto>.Error("الحصة دي عندها اختبار بالفعل");
+            {
+                return Result<TeacherQuizListItemDto>.Conflict("الحصة دي عندها اختبار بالفعل");
+            }
         }
 
         // بناء الأسئلة + الاختيارات
         var questions = new List<Question>();
+
         decimal totalDegree = 0;
 
         var questionRepo = unitOfWork.GetOrCreateRepository<Question, int>();
@@ -88,7 +97,8 @@ public class CreateQuizCommandHandler(
             questions.Add(question);
             totalDegree += qDto.Degree;
         }
-        await unitOfWork.SaveChangesAsync(ct);
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var quiz = new Quiz
         {
@@ -107,7 +117,7 @@ public class CreateQuizCommandHandler(
 
         var quizRepo = unitOfWork.GetOrCreateRepository<Quiz, int>();
         quizRepo.Add(quiz);
-        await unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var questionLinks = new List<QuizQuestion>();
         for (int i = 0; i < questions.Count; i++)
@@ -135,7 +145,7 @@ public class CreateQuizCommandHandler(
             quiz.TeacherId = userId.Value;
         }
 
-        await unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<TeacherQuizListItemDto>.Success(
             new TeacherQuizListItemDto

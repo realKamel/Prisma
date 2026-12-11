@@ -16,10 +16,10 @@ public sealed record Grade
 
     public static Result<Grade> FromScore(Score score)
     {
-        ArgumentNullException.ThrowIfNull(score, nameof(score));
+        ArgumentNullException.ThrowIfNull(score);
 
         var percentageResult = score.ToPercentage();
-        
+
         if (!percentageResult.IsSuccess)
         {
             return Result.Invalid(percentageResult.ValidationErrors);
@@ -30,7 +30,7 @@ public sealed record Grade
 
     public bool HasPassed(PassingScore passingThreshold)
     {
-        ArgumentNullException.ThrowIfNull(passingThreshold, nameof(passingThreshold));
+        ArgumentNullException.ThrowIfNull(passingThreshold);
         return Percentage.Value >= passingThreshold.Value.Value;
     }
 

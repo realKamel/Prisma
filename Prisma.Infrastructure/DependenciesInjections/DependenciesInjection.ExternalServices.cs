@@ -1,13 +1,10 @@
-using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ClamClient.Net.Configuration;
 using ClamClient.Net.Extensions;
-using Microsoft.CodeAnalysis.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using Prisma.Application.Abstractions.Email;
 using Prisma.Application.Abstractions.Security;
 using Prisma.Application.Abstractions.Services;
@@ -16,6 +13,7 @@ using Prisma.Infrastructure.Email;
 using Prisma.Infrastructure.ExternalServices.BunnyApi;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Core;
 using Prisma.Infrastructure.ExternalServices.BunnyApi.Stream;
+using Prisma.Infrastructure.ExternalServices.Jev;
 using Prisma.Infrastructure.Services.Security;
 using Prisma.Infrastructure.Services.StorageService;
 using Prisma.Infrastructure.VideoStreamingAndStorage;
@@ -67,6 +65,7 @@ public static partial class DependenciesInjection
         // Using IConfiguration (appsettings / environment variables)
         var isContainer =
             bool.TryParse(configuration["DOTNET_RUNNING_IN_CONTAINER"], out var value) && value;
+
         if (isContainer)
         {
             services.AddScoped<IVideoStorageService, MinioVideoStorageService>();
@@ -175,5 +174,50 @@ public static partial class DependenciesInjection
         });
 
         services.AddScoped<IFileScanner, ClamAvFileScanner>();
+    }
+
+    private static void AddAiDecisionModelClient(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment hostEnvironment
+    )
+    {
+        var decisionModelOptions = configuration
+            .GetSection(DecisionModelOptions.SectionName)
+            .Get<DecisionModelOptions>();
+
+        services
+            .AddOptions<DecisionModelOptions>()
+            .Bind(configuration.GetSection(DecisionModelOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        ArgumentNullException.ThrowIfNull(decisionModelOptions);
+        ArgumentNullException.ThrowIfNull(decisionModelOptions.BaseUrl);
+        ArgumentException.ThrowIfNullOrWhiteSpace(decisionModelOptions.ApiToken);
+
+        var refitSettings = new RefitSettings
+        {
+            ContentSerializer = new SystemTextJsonContentSerializer(
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)
+                {
+                    Converters = { new JsonStringEnumConverter() },
+                }
+            ),
+        };
+
+        //IDecisionModelClient
+        services
+            .AddRefitClient<IDecisionModelClient>(refitSettings)
+            .ConfigureHttpClient(c =>
+            {
+                c.BaseAddress = decisionModelOptions.BaseUrl;
+                c.DefaultRequestHeaders.Add(
+                    "Authorization",
+                    $"Bearer {decisionModelOptions.ApiToken}"
+                );
+            })
+            .AddHttpDevelopmentLoggingMessageHandler<HttpLoggingHandler>(hostEnvironment)
+            .AddStandardResilienceHandler();
     }
 }

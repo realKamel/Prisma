@@ -89,4 +89,8 @@
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
   </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="BackgroundJobs\Jobs\NotificationTestJob.cs" />
+  </ItemGroup>
 </Project>

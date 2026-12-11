@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Prisma.Application.Abstractions.Ai.QuestionAnswerGrader;
 using Prisma.Application.Abstractions.Encryption;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Domain.Interfaces;
+using Prisma.Infrastructure.Ai.QuestionAnswerGrading;
 using Prisma.Infrastructure.Encryption;
 using Prisma.Infrastructure.Persistence;
 using Prisma.Infrastructure.Services;
@@ -19,6 +21,9 @@ public static partial class DependenciesInjection
         IHostEnvironment environment
     )
     {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
+
         services.AddPersistenceConfig(configuration, environment);
         services.AddHttpClient();
         services.AddInfrastructureHealthChecks(configuration);
@@ -53,6 +58,8 @@ public static partial class DependenciesInjection
         services.AddSignalRWithConfiguration(configuration);
         services.AddFileScannerService(configuration);
         services.AddSingleton<IWebhookSignatureVerifier, BunnyWebhookSignatureVerifier>();
+        services.AddAiDecisionModelClient(configuration, environment);
+        services.AddScoped<IQuestionAnswerGrader, DecisionModelAnswerGrader>();
     }
 
     private static void AddInfrastructureHealthChecks(
@@ -66,15 +73,9 @@ public static partial class DependenciesInjection
 
         ArgumentNullException.ThrowIfNull(connectionStrings);
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(
-            connectionStrings.DefaultSqlConnection,
-            nameof(connectionStrings.DefaultSqlConnection)
-        );
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionStrings.DefaultSqlConnection);
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(
-            connectionStrings.Valkey,
-            nameof(connectionStrings.Valkey)
-        );
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionStrings.Valkey);
 
         services
             .AddHealthChecks()

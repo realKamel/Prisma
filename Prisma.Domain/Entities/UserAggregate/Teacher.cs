@@ -1,6 +1,5 @@
 using Ardalis.Result;
 using Prisma.Domain.Aggregates.FileObjectAggregate;
-using Prisma.Domain.Aggregates.ObjectLibraryAggregate;
 using Prisma.Domain.DomainEvents;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.QuizAggregate;
@@ -9,7 +8,7 @@ using Prisma.Domain.ValueObjects.UserDomain;
 
 namespace Prisma.Domain.Entities.UserAggregate;
 
-public class Teacher : User
+public sealed class Teacher : User
 {
     public string Subject { get; set; } = string.Empty;
     public string? TeacherAvatarUrl { get; set; }

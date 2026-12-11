@@ -3,12 +3,13 @@ using Prisma.Domain.ValueObjects.UserDomain;
 
 namespace Prisma.Domain.Entities.UserAggregate;
 
-public class Assistant : User
+public sealed class Assistant : User
 {
     // private Assistant() : base() { }
     public Guid? TeacherId { get; set; }
     public Teacher? Teacher { get; set; }
     protected override IReadOnlySet<string> AllowedTours => TourKeys.ForAssistant.All;
+
     /// <summary>
     /// Factory method to create a validated Assistant instance.
     /// </summary>

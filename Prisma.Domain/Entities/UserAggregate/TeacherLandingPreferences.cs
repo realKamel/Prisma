@@ -1,6 +1,6 @@
 namespace Prisma.Domain.Entities.UserAggregate;
 
-public class TeacherLandingSettings
+public sealed class TeacherLandingSettings
 {
     public NavLogo NavLogo { get; set; }
     public Hero Hero { get; set; }
@@ -8,13 +8,13 @@ public class TeacherLandingSettings
     public List<Review> Reviews { get; set; }
 }
 
-public record Badge
+public sealed record Badge
 {
     public string Icon { get; set; }
     public string Text { get; set; }
 }
 
-public record Hero
+public sealed record Hero
 {
     public string Tag { get; set; }
     public string Title { get; set; }
@@ -25,7 +25,7 @@ public record Hero
     public List<Badge> Badges { get; set; }
 }
 
-public record MiniQuiz
+public sealed record MiniQuiz
 {
     public int Id { get; set; }
     public string Question { get; set; }
@@ -33,20 +33,20 @@ public record MiniQuiz
     public string Correct { get; set; }
 }
 
-public record NavLogo
+public sealed record NavLogo
 {
     public string TeacherName { get; set; }
     public string PlatformName { get; set; }
     public string LogoLetter { get; set; }
 }
 
-public record Option
+public sealed record Option
 {
     public string Id { get; set; }
     public string Label { get; set; }
 }
 
-public record Review
+public sealed record Review
 {
     public string Stars { get; set; }
     public string Body { get; set; }

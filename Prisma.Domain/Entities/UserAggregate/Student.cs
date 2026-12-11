@@ -7,7 +7,7 @@ using Prisma.Domain.ValueObjects.UserDomain;
 
 namespace Prisma.Domain.Entities.UserAggregate;
 
-public class Student : User
+public sealed class Student : User
 {
     // Private parameterless constructor for EF Core / Identity hydration
     // private Student() : base() { }
@@ -23,17 +23,23 @@ public class Student : User
 
     public ICollection<Enrollment> Enrollments { get; private set; } = new List<Enrollment>();
     public ICollection<Bookmark> Bookmarks { get; private set; } = new List<Bookmark>();
+
     public ICollection<SectionProgress> SectionProgresses { get; private set; } =
         new List<SectionProgress>();
+
     protected override IReadOnlySet<string> AllowedTours => TourKeys.ForStudent.All;
+
     public ICollection<AssignmentSubmission> AssignmentSubmissions { get; private set; } =
         new List<AssignmentSubmission>();
 
     public ICollection<Payment> Payments { get; private set; } = new List<Payment>();
+
     public ICollection<AttemptAnswer> AttemptAnswers { get; private set; } =
         new List<AttemptAnswer>();
+
     public ICollection<QuizAttempt> QuizAttempts { get; private set; } = new List<QuizAttempt>();
     public ICollection<Report> Reports { get; private set; } = new List<Report>();
+
     public ICollection<TeacherStudent> TeacherStudents { get; private set; } =
         new List<TeacherStudent>();
 

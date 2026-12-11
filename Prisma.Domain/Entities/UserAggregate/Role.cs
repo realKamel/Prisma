@@ -3,7 +3,7 @@ using Prisma.Domain.Common;
 
 namespace Prisma.Domain.Entities.UserAggregate;
 
-public class Role : IdentityRole<Guid>, IEntity<Guid>, IAuditable
+public sealed class Role : IdentityRole<Guid>, IEntity<Guid>, IAuditable
 {
     public Role() { }
 
@@ -20,6 +20,7 @@ public class Role : IdentityRole<Guid>, IEntity<Guid>, IAuditable
     public bool IsDeleted { get; set; }
 
     public ICollection<UserRole> Users { get; set; } = [];
+
     public new Guid Id
     {
         get => base.Id;

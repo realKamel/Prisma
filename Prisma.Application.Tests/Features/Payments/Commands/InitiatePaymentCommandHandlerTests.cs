@@ -5,7 +5,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Prisma.Application.Features.Payments.Commands.InitiatePayment;
-using Prisma.Domain.Entities.PaymentAggregate;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
 using Xunit;

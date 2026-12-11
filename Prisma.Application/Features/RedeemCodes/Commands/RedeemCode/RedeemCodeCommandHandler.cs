@@ -3,9 +3,9 @@ using MediatR;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.StudentsManagement;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
@@ -15,7 +15,7 @@ using Prisma.Domain.Specifications.Teachers;
 using Prisma.Domain.ValueObjects.ContentDomain;
 using Prisma.Domain.ValueObjects.EnrollmentDomain;
 // Alias to avoid collision with Prisma.Application.Features.RedeemCodes namespace
-using RedeemCodeEntity = Prisma.Domain.Entities.PaymentAggregate.RedeemCode;
+using RedeemCodeEntity = Prisma.Domain.Aggregates.PaymentAggregate.RedeemCode;
 
 namespace Prisma.Application.Features.RedeemCodes.Commands.RedeemCode;
 

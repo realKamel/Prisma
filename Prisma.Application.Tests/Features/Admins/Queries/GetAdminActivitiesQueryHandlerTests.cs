@@ -1,8 +1,8 @@
 using FluentAssertions;
 using NSubstitute;
 using Prisma.Application.Features.ActivityLogs.Queries.GetAdminActivities;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.EnrollmentAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Admins;

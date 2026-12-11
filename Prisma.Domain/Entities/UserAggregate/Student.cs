@@ -1,7 +1,7 @@
 using Ardalis.Result;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Entities.QuizAggregate;
 using Prisma.Domain.ValueObjects.UserDomain;
 
@@ -108,17 +108,21 @@ public class Student : User
 
         return Result.Success(student);
     }
+
     public bool RegisterActivity(DateOnly day)
     {
-        if (LastStreakDate >= day) return false; 
+        if (LastStreakDate >= day)
+            return false;
 
         StreakDays = LastStreakDate == day.AddDays(-1) ? StreakDays + 1 : 1;
         LastStreakDate = day;
         return true;
     }
+
     public bool RegisterPractice(DateOnly today)
     {
-        if (LastPracticedDate == today) return false;
+        if (LastPracticedDate == today)
+            return false;
 
         LastPracticedDate = today;
         return true;

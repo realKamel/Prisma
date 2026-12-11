@@ -2,9 +2,9 @@ using Prisma.Domain.Common;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 
-namespace Prisma.Domain.Entities.PaymentAggregate;
+namespace Prisma.Domain.Aggregates.PaymentAggregate;
 
-public class RedeemCode : BaseEntity
+public sealed class RedeemCode : BaseEntity
 {
     public int LessonId { get; set; }
     public Lesson Lesson { get; set; } = default!;

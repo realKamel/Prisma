@@ -1,6 +1,6 @@
 using Ardalis.Result;
 using MediatR;
-using Prisma.Domain.Entities.PaymentAggregate;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Teachers;

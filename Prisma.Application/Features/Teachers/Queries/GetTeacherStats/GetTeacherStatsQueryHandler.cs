@@ -1,6 +1,6 @@
 using MediatR;
 using Prisma.Application.Abstractions.Messaging;
-using Prisma.Domain.Entities.PaymentAggregate;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Teachers;

@@ -1,7 +1,7 @@
 using Ardalis.Result;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Common;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.ValueObjects.EnrollmentDomain;

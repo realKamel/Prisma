@@ -1,10 +1,10 @@
 using Ardalis.Result;
 using Prisma.Domain.Aggregates.FileObjectAggregate;
 using Prisma.Domain.Aggregates.FileObjectAggregate.Events;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Common;
 using Prisma.Domain.DomainEvents.LessonEvents;
 using Prisma.Domain.Entities.EnrollmentAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Entities.QuizAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;

@@ -4,9 +4,9 @@ using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.ValueObjects.ContentDomain;
 
-namespace Prisma.Domain.Entities.PaymentAggregate;
+namespace Prisma.Domain.Aggregates.PaymentAggregate;
 
-public class Payment : BaseEntity
+public sealed class Payment : BaseEntity
 {
     public string Provider { get; set; } = default!; // "Fawry" | "Paymob"
     public string ProviderRef { get; set; } = default!; // external order/intent ID

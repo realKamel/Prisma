@@ -9,7 +9,7 @@ using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.RedeemCodes;
-using RedeemCodeEntity = Prisma.Domain.Entities.PaymentAggregate.RedeemCode;
+using RedeemCodeEntity = Prisma.Domain.Aggregates.PaymentAggregate.RedeemCode;
 
 namespace Prisma.Application.Tests.Features.RedeemCode;
 

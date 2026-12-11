@@ -3,7 +3,7 @@ using MediatR;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.RedeemCodes.Dtos;
-using Prisma.Domain.Entities.PaymentAggregate;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.RedeemCodes;

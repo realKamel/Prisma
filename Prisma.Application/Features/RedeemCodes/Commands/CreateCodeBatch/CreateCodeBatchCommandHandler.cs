@@ -3,12 +3,12 @@ using MediatR;
 using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.RedeemCodes;
-using RedeemCodeEntity = Prisma.Domain.Entities.PaymentAggregate.RedeemCode;
+using RedeemCodeEntity = Prisma.Domain.Aggregates.PaymentAggregate.RedeemCode;
 
 namespace Prisma.Application.Features.RedeemCodes.Commands.CreateCodeBatch;
 

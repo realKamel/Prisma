@@ -1,7 +1,7 @@
 using Ardalis.Result;
 using Prisma.Application.Abstractions.Messaging;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.EnrollmentAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Admins;
 

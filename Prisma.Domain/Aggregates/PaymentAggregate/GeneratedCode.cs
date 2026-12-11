@@ -2,10 +2,10 @@ using Prisma.Domain.Common;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 
-namespace Prisma.Domain.Entities.PaymentAggregate;
+namespace Prisma.Domain.Aggregates.PaymentAggregate;
 
 // A single redeemable code belonging to a RedeemCode batch.
-public class GeneratedCode : BaseEntity
+public sealed class GeneratedCode : BaseEntity
 {
     public int BatchId { get; set; }
     public RedeemCode Batch { get; set; } = default!;

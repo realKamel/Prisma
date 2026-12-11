@@ -1,7 +1,7 @@
 using Prisma.Application.Abstractions.Messaging;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;

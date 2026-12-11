@@ -1,5 +1,5 @@
 using Ardalis.Specification;
-using Prisma.Domain.Entities.PaymentAggregate;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Enums;
 
 namespace Prisma.Domain.Specifications.Teachers;

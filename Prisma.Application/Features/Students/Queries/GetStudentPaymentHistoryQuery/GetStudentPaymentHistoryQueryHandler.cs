@@ -5,7 +5,6 @@ using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Students.Queries.GetStudentPaymentHistory;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Enrollments;

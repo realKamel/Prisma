@@ -1,9 +1,10 @@
 using Ardalis.Specification;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Enums;
 
 namespace Prisma.Domain.Specifications.Teachers;
 
-public class TeacherFinancesSpec : Specification<Entities.PaymentAggregate.Payment>
+public class TeacherFinancesSpec : Specification<Payment>
 {
     public TeacherFinancesSpec()
     {

@@ -10,8 +10,9 @@ public class Quiz : BaseEntity
     public string? Title { get; set; }
     public string? Description { get; set; }
 
-
     public TimeSpan TimeInMinutes { get; set; }
+
+    // public TimeDuration TimeDuration { get; set; }
 
     public decimal TotalDegree { get; set; }
     public QuizScope Scope { get; set; }
@@ -30,6 +31,21 @@ public class Quiz : BaseEntity
 
     public DateTimeOffset? DueDate { get; set; }
 
-    public ICollection<QuizQuestion> Questions { get; set; } = new List<QuizQuestion>();
-    public ICollection<QuizAttempt> Attempts { get; set; } = new List<QuizAttempt>();
+    public ICollection<QuizQuestion> Questions { get; set; } = [];
+    public ICollection<QuizAttempt> Attempts { get; set; } = [];
+
+    // public void AddQuestion(Question question, decimal questionMaxScore)
+    // {
+    //     ArgumentNullException.ThrowIfNull(question);
+    //
+    //     Questions.Add(
+    //         new QuizQuestion()
+    //         {
+    //             QuizId = this.Id,
+    //             Question = question,
+    //             QuestionId = question.Id,
+    //             Degree = questionMaxScore,
+    //         }
+    //     );
+    // }
 }

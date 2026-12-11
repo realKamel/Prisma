@@ -5,7 +5,7 @@ using Prisma.Domain.Enums;
 
 namespace Prisma.Domain.Entities.QuizAggregate;
 
-public class QuizAttempt : BaseEntity
+public sealed class QuizAttempt : BaseEntity
 {
     public int QuizId { get; set; }
     public Quiz Quiz { get; set; }
@@ -29,7 +29,12 @@ public class QuizAttempt : BaseEntity
     public int CopyPasteAttemptCount { get; set; }
     public uint Version { get; set; }
 
-    public static QuizAttempt Start(int quizId, Guid studentId, DateTimeOffset now, TimeSpan duration)
+    public static QuizAttempt Start(
+        int quizId,
+        Guid studentId,
+        DateTimeOffset now,
+        TimeSpan duration
+    )
     {
         var attempt = new QuizAttempt
         {

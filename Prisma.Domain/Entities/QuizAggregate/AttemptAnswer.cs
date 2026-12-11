@@ -3,7 +3,7 @@ using Prisma.Domain.Entities.UserAggregate;
 
 namespace Prisma.Domain.Entities.QuizAggregate;
 
-public class AttemptAnswer : BaseEntity
+public sealed class AttemptAnswer : BaseEntity
 {
     public int QuizAttemptId { get; set; }
     public QuizAttempt QuizAttempt { get; set; }

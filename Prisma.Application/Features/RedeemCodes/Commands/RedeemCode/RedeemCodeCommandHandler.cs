@@ -122,7 +122,7 @@ internal sealed class RedeemCodeCommandHandler(
 
         var lesson = await lessonRepo.FirstOrDefaultAsync(
             new LessonWithProjectionSpec<LessonInfo>(
-                request.LessonId,
+                l => l.PublicId == request.LessonId,
                 l => new LessonInfo(
                     l.Id,
                     l.ValidityDuration.Seconds,

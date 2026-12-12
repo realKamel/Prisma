@@ -1,5 +1,6 @@
 ﻿using System.Linq.Expressions;
 using Ardalis.Specification;
+using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
 
 namespace Prisma.Domain.Specifications.Lessons;
@@ -20,10 +21,11 @@ public class LessonWithProjectionSpec<TResult> : Specification<Lesson, TResult>
             .AsNoTracking()
             .Select(projection);
     }
-    public LessonWithProjectionSpec(Guid publicId, Expression<Func<Lesson, TResult>> projection)
+    public LessonWithProjectionSpec(Expression<Func<Lesson, bool>> filter,
+        Expression<Func<Lesson, TResult>> projection)
     {
         Query
-            .Where(l => l.PublicId == publicId)
+            .Where(filter)
             .AsNoTracking()
             .Select(projection);
     }

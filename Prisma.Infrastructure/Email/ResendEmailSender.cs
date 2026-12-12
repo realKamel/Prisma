@@ -46,14 +46,14 @@ internal sealed partial class ResendEmailSender(
     }
 
     [LoggerMessage(
-        EventId = 2010,
+        EventId = 3010,
         Level = LogLevel.Information,
         Message = "Successfully submitted email to Resend. MessageId: {MessageId}"
     )]
     private static partial void LogEmailSent(ILogger logger, string? messageId);
 
     [LoggerMessage(
-        EventId = 2011,
+        EventId = 3011,
         Level = LogLevel.Error,
         Message = "Failed to send email. MessageId: {MessageId}. Errors: {Error}"
     )]

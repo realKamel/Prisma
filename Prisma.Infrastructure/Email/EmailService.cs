@@ -7,14 +7,9 @@ using Prisma.Application.Abstractions.Email;
 
 namespace Prisma.Infrastructure.Email;
 
-public class EmailService : IEmailService
+internal sealed class EmailService(IOptions<EmailSettings> options) : IEmailService
 {
-    private readonly EmailSettings _settings;
-
-    public EmailService(IOptions<EmailSettings> options)
-    {
-        _settings = options.Value;
-    }
+    private readonly EmailSettings _settings = options.Value;
 
     public async Task SendAsync(string to, string subject, string body)
     {
@@ -24,7 +19,7 @@ public class EmailService : IEmailService
         message.Subject = subject;
         message.Body = new TextPart("plain") { Text = body };
 
-        using var smtp = new SmtpClient();
+        await using var smtp = new SmtpClient();
         await smtp.ConnectAsync(_settings.Host, _settings.Port, SecureSocketOptions.StartTls);
         await smtp.AuthenticateAsync(_settings.Username, _settings.Password);
         await smtp.SendAsync(new SendRequest(message));

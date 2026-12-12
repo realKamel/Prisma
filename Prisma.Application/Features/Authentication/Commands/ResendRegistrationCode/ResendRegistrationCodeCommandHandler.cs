@@ -9,7 +9,6 @@ using Prisma.Domain.ValueObjects.UserDomain;
 
 namespace Prisma.Application.Features.Authentication.Commands.ResendRegistrationCode;
 
-
 internal sealed class ResendRegistrationCodeCommandHandler(
     IUnitOfWork unitOfWork,
     IEmailService emailService
@@ -24,7 +23,9 @@ internal sealed class ResendRegistrationCodeCommandHandler(
 
         // Unknown email: answer exactly like a real send, so this can't be used to find out
         // who is in the middle of signing up.
-        var pretend = Result.Success(new ResendCodeResponse(now + PendingRegistration.ResendCooldown));
+        var pretend = Result.Success(
+            new ResendCodeResponse(now + PendingRegistration.ResendCooldown)
+        );
 
         var email = EmailAddress.Create(request.Email);
         if (!email.IsSuccess)
@@ -32,7 +33,10 @@ internal sealed class ResendRegistrationCodeCommandHandler(
 
         var pending = await unitOfWork
             .GetOrCreateRepository<PendingRegistration, Guid>()
-            .FirstOrDefaultAsync(new PendingRegistrationByEmailSpec(email.Value.Value), cancellationToken);
+            .FirstOrDefaultAsync(
+                new PendingRegistrationByEmailSpec(email.Value.Value),
+                cancellationToken
+            );
 
         if (pending is null)
             return pretend;
@@ -41,7 +45,10 @@ internal sealed class ResendRegistrationCodeCommandHandler(
         {
             var seconds = (int)Math.Ceiling((allowedAt - now).TotalSeconds);
             return Result<ResendCodeResponse>.Invalid(
-                new ValidationError("Email", $"Please wait {seconds} seconds before asking for another code.")
+                new ValidationError(
+                    "Email",
+                    $"Please wait {seconds} seconds before asking for another code."
+                )
             );
         }
 

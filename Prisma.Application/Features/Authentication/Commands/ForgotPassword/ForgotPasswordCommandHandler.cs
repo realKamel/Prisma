@@ -1,52 +1,67 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Ardalis.Result;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Prisma.Application.Abstractions.Email;
-using Prisma.Application.Abstractions.Services;
 using Prisma.Domain.Entities.UserAggregate;
 
 namespace Prisma.Application.Features.Authentication.Commands.ForgotPassword;
 
-public class ForgotPasswordCommandHandler(
-    UserManager<User> _userManager,
-    IEmailService _emailService
+internal sealed class ForgotPasswordCommandHandler(
+    UserManager<User> userManager,
+    IEmailService emailService,
+    TimeProvider timeProvider
 ) : IRequestHandler<ForgotPasswordCommand, Result>
 {
-    public async Task<Result> Handle(ForgotPasswordCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        ForgotPasswordCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        var user = await _userManager.FindByEmailAsync(request.Email);
+        var user = await userManager.FindByEmailAsync(request.Email);
+
         if (user is null)
             return Result.SuccessWithMessage("If this email exists, a reset code was sent.");
 
-        var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        var code = RandomNumberGenerator
+            .GetInt32(100000, 1000000)
+            .ToString(CultureInfo.InvariantCulture);
 
         user.ResetPasswordCodeAttemptCount = 0;
         user.PasswordResetCode = code;
-        user.PasswordResetCodeExpiry = DateTimeOffset.UtcNow.AddMinutes(10);
-        await _userManager.UpdateAsync(user);
+        user.PasswordResetCodeExpiry = timeProvider.GetUtcNow().AddMinutes(10);
 
-        await _emailService.SendAsync(user.Email!, "Reset Password", $"Your code is: {code}");
+        await userManager.UpdateAsync(user);
+
+        await emailService.SendAsync(user.Email!, "Reset Password", $"Your code is: {code}");
+
         return Result.SuccessWithMessage("If this email exists, a reset code was sent.");
     }
 }
 
-public class ConfirmCodeCommandHandler(UserManager<User> _userManager)
+internal sealed class ConfirmCodeCommandHandler(UserManager<User> userManager)
     : IRequestHandler<ConfirmCodeCommand, Result>
 {
-    public async Task<Result> Handle(ConfirmCodeCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        ConfirmCodeCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        var user = await _userManager.FindByEmailAsync(request.Email);
+        var user = await userManager.FindByEmailAsync(request.Email);
+
         if (user is null)
             return Result.Error("Code Invalid");
+
         user.ResetPasswordCodeAttemptCount++;
-        await _userManager.UpdateAsync(user);
+
+        await userManager.UpdateAsync(user);
 
         if (user.ResetPasswordCodeAttemptCount > 5)
         {
             user.PasswordResetCode = null;
             user.PasswordResetCodeExpiry = null;
-            await _userManager.UpdateAsync(user);
+            await userManager.UpdateAsync(user);
             return Result.Error("Code Invalid");
         }
 
@@ -61,32 +76,35 @@ public class ConfirmCodeCommandHandler(UserManager<User> _userManager)
         user.PasswordResetCode = null;
         user.PasswordResetCodeExpiry = null;
         user.PasswordResetConfirmed = true;
-        await _userManager.UpdateAsync(user);
+        await userManager.UpdateAsync(user);
 
         return Result.Success();
     }
 }
 
-public class ResetPasswordCommandHandler(UserManager<User> _userManager)
+internal sealed class ResetPasswordCommandHandler(UserManager<User> userManager)
     : IRequestHandler<ResetPasswordCommand, Result>
 {
-    public async Task<Result> Handle(ResetPasswordCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        ResetPasswordCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        var user = await _userManager.FindByEmailAsync(request.Email);
+        var user = await userManager.FindByEmailAsync(request.Email);
         if (user is null)
             return Result.Error("something went wrong");
 
         if (!user.PasswordResetConfirmed)
             return Result.Error("something went wrong");
-        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-        var result = await _userManager.ResetPasswordAsync(user, token, request.NewPassword);
+        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await userManager.ResetPasswordAsync(user, token, request.NewPassword);
 
         if (!result.Succeeded)
             return Result.Error(string.Join(", ", result.Errors.Select(e => e.Description)));
 
         user.PasswordResetConfirmed = false;
 
-        await _userManager.UpdateAsync(user);
+        await userManager.UpdateAsync(user);
 
         return Result.Success();
     }

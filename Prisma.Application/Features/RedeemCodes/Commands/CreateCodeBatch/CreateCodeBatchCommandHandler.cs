@@ -1,7 +1,6 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.Constants;
 using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
@@ -12,17 +11,17 @@ using RedeemCodeEntity = Prisma.Domain.Aggregates.PaymentAggregate.RedeemCode;
 
 namespace Prisma.Application.Features.RedeemCodes.Commands.CreateCodeBatch;
 
-public class CreateCodeBatchCommandHandler(
+internal sealed class CreateCodeBatchCommandHandler(
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser,
     IIdentityService userManager
-) : IRequestHandler<CreateCodeBatchCommand, Result<CreateCodeBatchResponse>>
+) : ICommandHandler<CreateCodeBatchCommand, Result<CreateCodeBatchResponse>>
 {
     private const string CodeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     public async Task<Result<CreateCodeBatchResponse>> Handle(
         CreateCodeBatchCommand request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         var userId = currentUser.UserId;
@@ -32,13 +31,15 @@ public class CreateCodeBatchCommandHandler(
             return Result.Unauthorized();
         }
 
-        var user = await userManager.FindByIdAsync(userId.Value, ct);
+        var user = await userManager.FindByIdAsync(userId.Value, cancellationToken);
+
         if (user is null)
         {
             return Result.Unauthorized();
         }
 
         var roles = await userManager.GetRolesAsync(user);
+
         if (!roles.Contains(AppRoles.Teacher) && !roles.Contains(AppRoles.Assistant))
             return Result.Unauthorized();
 
@@ -67,20 +68,17 @@ public class CreateCodeBatchCommandHandler(
         var academicYearLessonRepo = unitOfWork.GetOrCreateRepository<AcademicYearLesson, int>();
         var lessonLinked = await academicYearLessonRepo.AnyAsync(
             new AcademicYearLessonExistsSpecification(request.LessonId, request.AcademicYearId),
-            ct
+            cancellationToken
         );
 
         if (!lessonLinked)
             return Result.Error("This lesson does not belong to the selected academic year.");
 
         // Verify teacher is linked to the requested academic year
-        var teacherAcademicYearRepo = unitOfWork.GetOrCreateRepository<
-            Prisma.Domain.Entities.LessonAggregate.AcademicYearTeacher,
-            int
-        >();
+        var teacherAcademicYearRepo = unitOfWork.GetOrCreateRepository<AcademicYearTeacher, int>();
         var teacherHasAccess = await teacherAcademicYearRepo.AnyAsync(
             new TeacherAcademicYearExistsSpecification(teacherId, request.AcademicYearId),
-            ct
+            cancellationToken
         );
 
         if (!teacherHasAccess)
@@ -106,9 +104,9 @@ public class CreateCodeBatchCommandHandler(
 
         var batchRepo = unitOfWork.GetOrCreateRepository<RedeemCodeEntity, int>();
         batchRepo.Add(batch);
-        await unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new CreateCodeBatchResponse { BatchId = batch.Id, Codes = generatedCodes };
+        return new CreateCodeBatchResponse(BatchId: batch.Id, Codes: generatedCodes);
     }
 
     private static List<string> GenerateUniqueCodes(int count, string? prefix)

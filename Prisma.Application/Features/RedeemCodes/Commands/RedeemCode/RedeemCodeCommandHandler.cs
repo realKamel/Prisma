@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using MediatR;
 using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.StudentsManagement;
 using Prisma.Domain.Aggregates.PaymentAggregate;
@@ -22,11 +23,11 @@ namespace Prisma.Application.Features.RedeemCodes.Commands.RedeemCode;
 internal sealed class RedeemCodeCommandHandler(
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser
-) : IRequestHandler<RedeemCodeCommand, Result<RedeemCodeResponse>>
+) : ICommandHandler<RedeemCodeCommand, Result<RedeemCodeResponse>>
 {
     public async Task<Result<RedeemCodeResponse>> Handle(
         RedeemCodeCommand request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         if (currentUser.UserId is not { } studentId)
@@ -37,7 +38,7 @@ internal sealed class RedeemCodeCommandHandler(
         // ── 1. Load the student (need AcademicYearId) ──
         var studentRepo = unitOfWork.GetOrCreateRepository<Student, Guid>();
 
-        var student = await studentRepo.GetByIdAsync(studentId, ct);
+        var student = await studentRepo.GetByIdAsync(studentId, cancellationToken);
 
         if (student is null)
         {
@@ -60,7 +61,7 @@ internal sealed class RedeemCodeCommandHandler(
 
         var generatedCode = await generatedCodeRepo.FirstOrDefaultAsync(
             new GeneratedCodeByValueSpecification(request.Code),
-            ct
+            cancellationToken
         );
         if (generatedCode is null)
         {
@@ -87,7 +88,7 @@ internal sealed class RedeemCodeCommandHandler(
                     b.Lesson!.TeacherId
                 )
             ),
-            ct
+            cancellationToken
         );
 
         if (batch is null)
@@ -112,7 +113,7 @@ internal sealed class RedeemCodeCommandHandler(
         var enrollmentRepo = unitOfWork.GetOrCreateRepository<Enrollment, int>();
         var existing = await enrollmentRepo.FirstOrDefaultAsync(
             new EnrollmentByStudentAndLessonSpec(studentId, request.LessonId),
-            ct
+            cancellationToken
         );
 
         if (existing is not null && !existing.IsDeleted)
@@ -130,7 +131,7 @@ internal sealed class RedeemCodeCommandHandler(
                     l.Money.Currency
                 )
             ),
-            ct
+            cancellationToken
         );
         generatedCode.RedeemedByStudentId = studentId;
         generatedCode.RedeemedAt = DateTimeOffset.UtcNow;
@@ -177,7 +178,7 @@ internal sealed class RedeemCodeCommandHandler(
         var teacherStudentRepo = unitOfWork.GetOrCreateRepository<TeacherStudent, int>();
         var pairExists = await teacherStudentRepo.AnyAsync(
             new TeacherStudentPairSpec(batch.TeacherId.Value, studentId),
-            ct
+            cancellationToken
         );
 
         if (!pairExists)
@@ -187,9 +188,9 @@ internal sealed class RedeemCodeCommandHandler(
             );
         }
 
-        await unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new RedeemCodeResponse { EnrollmentId = enrollment.Id, ExpiresAt = expiresAt };
+        return new RedeemCodeResponse(EnrollmentId: enrollment.Id, ExpiresAt: expiresAt);
     }
 }
 

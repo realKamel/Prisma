@@ -1,7 +1,6 @@
 using Ardalis.Result;
-using MediatR;
 using Prisma.Application.Abstractions.Identity;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Features.RedeemCodes.Dtos;
 using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Interfaces;
@@ -12,11 +11,11 @@ namespace Prisma.Application.Features.RedeemCodes.Queries.GetCodeBatchDetail;
 internal sealed class GetCodeBatchDetailQueryHandler(
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser
-) : IRequestHandler<GetCodeBatchDetailQuery, Result<CodeBatchDetailDto>>
+) : IQueryHandler<GetCodeBatchDetailQuery, Result<CodeBatchDetailDto>>
 {
     public async Task<Result<CodeBatchDetailDto>> Handle(
         GetCodeBatchDetailQuery request,
-        CancellationToken ct
+        CancellationToken cancellationToken
     )
     {
         if (currentUser.UserId is not { } teacherId)
@@ -26,11 +25,11 @@ internal sealed class GetCodeBatchDetailQueryHandler(
 
         var repo = unitOfWork.GetOrCreateRepository<RedeemCode, int>();
 
-        var batch = await repo.GetByIdAsync(request.BatchId, ct);
+        var batch = await repo.GetByIdAsync(request.BatchId, cancellationToken);
 
         // GetByIdAsync won't apply our spec includes, so use FirstOrDefaultAsync via spec
         var spec = new CodeBatchByIdSpecification(request.BatchId, teacherId);
-        var batchWithDetails = await repo.FirstOrDefaultAsync(spec, ct);
+        var batchWithDetails = await repo.FirstOrDefaultAsync(spec, cancellationToken);
 
         if (batchWithDetails is null)
             return Result.NotFound($"Code batch with id '{request.BatchId}' was not found");

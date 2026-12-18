@@ -1,21 +1,26 @@
+using Ardalis.Result;
 using MediatR;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
-using Prisma.Application.Common.Responses.Generic;
 using Prisma.Application.Features.Users.Dtos;
 using Prisma.Domain.Entities.UserAggregate;
-using Prisma.Domain.Exceptions;
+using Prisma.Domain.Interfaces;
+using Prisma.Domain.Specifications.TeacherStudent;
 
 namespace Prisma.Application.Features.Users.Queries.GetUserById;
 
-public class GetUserByIdQueryHandler(IIdentityService identityService)
+public class GetUserByIdQueryHandler(IUnitOfWork unitOfWork, IIdentityService identityService)
     : IRequestHandler<GetUserByIdQuery, Result<UserEditDto>>
 {
-    public async Task<Result<UserEditDto>> Handle(GetUserByIdQuery request, CancellationToken cancellationToken)
+    public async Task<Result<UserEditDto>> Handle(
+        GetUserByIdQuery request,
+        CancellationToken cancellationToken
+    )
     {
         var user = await identityService.FindByIdAsync(request.Id, cancellationToken);
         if (user is null)
-            throw new NotFoundException(nameof(User), request.Id);
+            return Result.NotFound($"User with id '{request.Id}' was not found");
 
         var role = user switch
         {
@@ -25,9 +30,16 @@ public class GetUserByIdQueryHandler(IIdentityService identityService)
             Domain.Entities.UserAggregate.Admin => AppRoles.Admin,
             _ => "Unknown",
         };
+        var teacherStudentsRepo = unitOfWork.GetOrCreateRepository<TeacherStudent, int>();
+        await teacherStudentsRepo.ListAsync(new TeacherByStudentSpec(user.Id), cancellationToken);
+        List<string> teacherIds =
+            user is Student
+                ? (user as Student).TeacherStudents.Select(ts => ts.TeacherId.ToString()).ToList()
+                : new();
 
-        // TeacherId is only meaningful for Student — Assistant→Teacher isn't
-        // modeled in the DB (see AssistantConfiguration), so it stays null there.
+        if (user is Assistant)
+            teacherIds.Add((user as Assistant).TeacherId.Value.ToString());
+
         var dto = new UserEditDto(
             user.Id,
             user.FirstName,
@@ -38,8 +50,9 @@ public class GetUserByIdQueryHandler(IIdentityService identityService)
             user.Email,
             role,
             (user as Student)?.AcademicYearId,
-            (user as Student)?.TeacherId,
-            (user as Student)?.ParentPhoneNumber);
+            teacherIds,
+            (user as Student)?.ParentPhoneNumber
+        );
 
         return Result<UserEditDto>.Success(dto);
     }

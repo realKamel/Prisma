@@ -1,11 +1,8 @@
-﻿using MediatR;
-using Prisma.Application.Common.Responses;
-using Prisma.Application.Common.Responses.Generic;
+using Ardalis.Result;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Features.Quizzes.Dtos;
 
 namespace Prisma.Application.Features.Quizzes.Commands.OverrideAttemptScore;
 
-public record OverrideAttemptScoreCommand(
-    int AttemptId,
-    decimal PenaltyScore
-) : IRequest<Result<OverrideScoreResultDto>>;
+public record OverrideAttemptScoreCommand(int AttemptId, decimal PenaltyScore)
+    : ICommand<Result<OverrideScoreResultDto>>;

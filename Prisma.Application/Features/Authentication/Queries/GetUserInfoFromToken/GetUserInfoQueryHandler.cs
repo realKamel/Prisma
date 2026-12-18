@@ -1,31 +1,46 @@
+using Ardalis.Result;
 using MediatR;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.DTOs.Auth;
-using Prisma.Application.Common.Responses.Generic;
-using Prisma.Domain.Exceptions;
 
 namespace Prisma.Application.Features.Authentication.Queries.GetUserInfoFromToken;
 
-public class GetUserInfoQueryHandler(ICurrentUserService currentUserService, IIdentityService identityService)
-    : IRequestHandler<GetUserInfoQuery, Result<LoginCredentials>>
+public sealed class GetUserInfoQueryHandler(
+    ICurrentUserService currentUserService,
+    IIdentityService identityService
+) : IRequestHandler<GetUserInfoQuery, Result<LoginCredentials>>
 {
-    public async Task<Result<LoginCredentials>> Handle(GetUserInfoQuery request, CancellationToken cancellationToken)
+    public async Task<Result<LoginCredentials>> Handle(
+        GetUserInfoQuery request,
+        CancellationToken cancellationToken
+    )
     {
-        if (!currentUserService.IsAuthenticated || currentUserService.Email is null)
+        if (!currentUserService.IsAuthenticated || currentUserService.UserId is not { } userId)
         {
-            throw new UnauthorizedException("Login First");
+            return Result.Unauthorized();
         }
 
-        var user = await identityService.FindByEmailAsync(currentUserService.Email);
+        var user = await identityService.FindByIdAsync(userId, cancellationToken);
 
         if (user is null)
         {
-            throw new UnauthorizedException("Login First");
+            return Result.Unauthorized("User isn't found");
         }
 
-        var role = await identityService.GetRolesAsync(user);
-        var permissions = (await identityService.GetClaimsAsync(user)).Select(claim => claim.Value).ToArray();
-        return new LoginCredentials(user.Id, user.Email, user.FirstName, user.LastName,
-            role.Count > 0 ? role[0] : null, permissions);
+        var roles = await identityService.GetRolesAsync(user);
+
+        var permissions = (await identityService.GetClaimsAsync(user))
+            .Select(claim => claim.Value)
+            .ToArray();
+
+        return new LoginCredentials(
+            user.Id,
+            user.Email,
+            user.FirstName,
+            user.SecondName,
+            roles.FirstOrDefault(),
+            permissions
+        );
     }
 }

@@ -1,6 +1,3 @@
 namespace Prisma.Application;
 
-public class ApplicationAssemblyMarker
-{
-    
-}
+public class ApplicationAssemblyMarker;

@@ -1,117 +1,170 @@
+using Ardalis.Result;
+using Ardalis.Result.AspNetCore;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Prisma.API.Common;
+using Prisma.API.Common.RateLimitConfigurations;
 using Prisma.API.Features.Auth.Requests;
 using Prisma.Application.Common.Constants;
 using Prisma.Application.Common.DTOs.Auth;
-using Prisma.Application.Common.Responses.Generic;
-using Prisma.Application.Features.Authentication.Commands.EmailVerification;
+using Prisma.Application.Features.Authentication.Commands.ChangePassword;
 using Prisma.Application.Features.Authentication.Commands.ForgotPassword;
 using Prisma.Application.Features.Authentication.Commands.Logout;
 using Prisma.Application.Features.Authentication.Commands.RefreshToken;
 using Prisma.Application.Features.Authentication.Commands.Register;
+using Prisma.Application.Features.Authentication.Commands.ResendRegistrationCode;
+using Prisma.Application.Features.Authentication.Commands.VerifyRegistration;
 using Prisma.Application.Features.Authentication.Queries.GetUserInfoFromToken;
 
 namespace Prisma.API.Features.Auth;
 
+[EnableRateLimiting(RateLimitPolicies.Auth)]
 public class AuthController(IMediator mediator, IWebHostEnvironment environment) : ApiController
 {
     [HttpPost("login")]
-    [ProducesResponseType<Result<LoginCredentials>>(StatusCodes.Status200OK)]
-    [ProducesResponseType<Result<LoginCredentials>>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<Result<LoginCredentials>>(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult> Login([FromBody] LoginRequest request, CancellationToken cancelToken)
+    public async Task<ActionResult<LoginCredentials>> Login(
+        [FromBody] LoginRequest request,
+        CancellationToken cancelToken
+    )
     {
-        var result = await mediator.Send(request.ToCommand(),
-            cancelToken);
-        Response.Cookies.SetAuthCookies(result.Data.AccessToken, result.Data.RefreshToken,
-            environment.IsDevelopment());
-        return Ok(result.ToResponse());
+        var result = await mediator.Send(request.ToCommand(), cancelToken);
+
+        if (!result.IsSuccess)
+        {
+            // Map the Result<LoginResponse> to Result<LoginCredentials>
+            // The lambda (_ => ...) is IGNORED because IsSuccess is false.
+            // This aligns the generic types so ToActionResult() works.
+            var mappedError = result.Map();
+
+            return mappedError.ToActionResult(this);
+        }
+
+        Response.Cookies.SetAuthCookies(
+            result.Value.AccessToken,
+            result.Value.RefreshToken,
+            environment.IsDevelopment()
+        );
+
+        return result
+            .Map(r => new LoginCredentials(
+                r.Credentials.Id,
+                r.Credentials.Email,
+                r.Credentials.FirstName,
+                r.Credentials.SecondName,
+                r.Credentials.Role,
+                r.Credentials.Permissions
+            ))
+            .ToActionResult(this);
     }
 
+    /// <summary>Validates, stores a pending sign-up and emails the code. Creates no user yet.</summary>
     [HttpPost("register")]
-    [ProducesResponseType<Result<RegisterCommand>>(StatusCodes.Status200OK)]
-    [ProducesResponseType<Result<RegisterCommand>>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<Result<LoginCredentials>>(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult> Register([FromBody] RegisterRequest request, CancellationToken cancelToken)
+    public async Task<Result<RegisterResponse>> Register(
+        [FromBody] RegisterRequest request,
+        CancellationToken cancelToken
+    )
     {
-        var result = await mediator.Send(request.ToCommand(), cancellationToken: cancelToken);
-        return Ok(result);
+        return await mediator.Send(request.ToCommand(), cancellationToken: cancelToken);
+    }
+
+    /// <summary>Checks the code and creates the student. 204 on success.</summary>
+    [HttpPost("registration/verify")]
+    public async Task<Result> VerifyRegistration(
+        [FromBody] VerifyRegistrationCommand command,
+        CancellationToken cancelToken
+    )
+    {
+        return await mediator.Send(command, cancelToken);
+    }
+
+    /// <summary>Sends a new code for a pending sign-up.</summary>
+    [HttpPost("registration/resend")]
+    public async Task<Result<ResendCodeResponse>> ResendRegistrationCode(
+        [FromBody] ResendRegistrationCodeCommand command,
+        CancellationToken cancelToken
+    )
+    {
+        return await mediator.Send(command, cancelToken);
     }
 
     [HttpPost("refresh")]
-    public async Task<ActionResult> RefreshToken(CancellationToken cancelToken)
+    public async Task<ActionResult<AuthResponse>> RefreshToken(CancellationToken cancelToken)
     {
         var accessToken = Request.Cookies[AppCookies.AccessToken];
         var refreshToken = Request.Cookies[AppCookies.RefreshToken];
 
-        var command = new
-            RefreshTokenCommand(accessToken, refreshToken);
+        var command = new RefreshTokenCommand(accessToken, refreshToken);
 
         var result = await mediator.Send(command, cancelToken);
 
-        Response.Cookies.SetAuthCookies(result.Data.AccessToken, result.Data.RefreshToken);
+        if (!result.IsSuccess)
+        {
+            var mappedError = result.Map();
 
-        return Ok();
+            return mappedError.ToActionResult(this);
+        }
+
+        Response.Cookies.SetAuthCookies(result.Value.AccessToken, result.Value.RefreshToken);
+
+        return result.ToActionResult(this);
     }
 
     [HttpPost("logout")]
-    public async Task<ActionResult> Logout(CancellationToken cancelToken)
+    public async Task<Result> Logout(CancellationToken cancelToken)
     {
-        await mediator.Send(new LogoutCommand(Request.Cookies[AppCookies.AccessToken]), cancelToken);
+        var result = await mediator.Send(
+            new LogoutCommand(Request.Cookies[AppCookies.AccessToken]),
+            cancelToken
+        );
 
         Response.Cookies.RemoveCookies(environment.IsDevelopment());
 
-        return Ok();
+        return result;
     }
 
-
     [HttpPost("forgot-password")]
-    public async Task<ActionResult> ForgotPassword([FromBody] ForgotPasswordCommand command)
+    public async Task<Result> ForgotPassword([FromBody] ForgotPasswordCommand command)
     {
         var result = await mediator.Send(command);
-        return Ok(result);
+        return result;
     }
 
     [HttpPost("confirm-code")]
-    public async Task<ActionResult> ConfirmCode([FromBody] ConfirmCodeCommand command)
+    public async Task<Result> ConfirmCode([FromBody] ConfirmCodeCommand command)
     {
         var result = await mediator.Send(command);
 
-        return Ok(result);
+        return result;
     }
 
     [HttpPost("reset-password")]
-    public async Task<ActionResult> ResetPassword([FromBody] ResetPasswordCommand command)
+    public async Task<Result> ResetPassword([FromBody] ResetPasswordCommand command)
     {
         var result = await mediator.Send(command);
 
-        return Ok(result);
+        return result;
     }
 
-    [HttpPost("email-verify")]
-    public async Task<ActionResult> EmailVerify([FromBody] EmailVerificationRequestCommand command)
+    [HttpPost("change-password")]
+    [Authorize]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    [ExpectedFailures(ResultStatus.Invalid, ResultStatus.Unauthorized)]
+    public async Task<Result<bool>> ChangePassword(
+        [FromBody] ChangePasswordCommand command,
+        CancellationToken ct
+    )
     {
-        var result = await mediator.Send(command);
-
-        return Ok(result);
+        return await mediator.Send(command, ct);
     }
 
-    [HttpGet("confirm-email")]
-    public async Task<ActionResult> ConfirmEmail([FromQuery] ConfirmEmailCommand command)
-    {
-        var result = await mediator.Send(command);
-        return Redirect("http://localhost:4200/login");
-    }
+    // email-verify and confirm-email were removed: the code endpoints above replace them.
 
     [Authorize]
     [HttpGet("me")]
-    [ProducesResponseType<Result<LoginCredentials>>(StatusCodes.Status200OK)]
-    [ProducesResponseType<Result<LoginCredentials>>(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult> GetUserInfo(CancellationToken cancelToken)
+    public async Task<Result<LoginCredentials>> GetUserInfo(CancellationToken cancelToken)
     {
-        var result = await mediator.Send(new GetUserInfoQuery(), cancelToken);
-        return Ok(result);
+        return await mediator.Send(new GetUserInfoQuery(), cancelToken);
     }
 }

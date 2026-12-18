@@ -2,7 +2,7 @@ using Prisma.Domain.Common;
 
 namespace Prisma.Domain.Entities.QuizAggregate;
 
-public class Choice : BaseEntity
+public sealed class Choice : BaseEntity
 {
     public int QuestionId { get; set; }
     public MCQQuestion Question { get; set; }

@@ -1,31 +1,23 @@
-﻿using System.Text;
-using System.Text.Json;
+﻿using Ardalis.Result;
 using MediatR;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Prisma.API.Common;
+using Prisma.API.Common.RateLimitConfigurations;
 using Prisma.Application.Features.LandingPage.Queries.ExportLandingPage;
+using Prisma.Domain.Entities.UserAggregate;
+
 namespace Prisma.API.Features.LandingPage;
-using MediatR;
-using Microsoft.AspNetCore.Mvc;
 
-
-    public class LandingPageController : ApiController
+[EnableRateLimiting(RateLimitPolicies.Public)]
+public class LandingPageController(IMediator mediator) : ApiController
 {
-        private readonly IMediator _mediator;
-
-        public LandingPageController(IMediator mediator)
-        {
-            _mediator = mediator;
-        }
-
-        [HttpGet("export/{email}")]
-        public async Task<IActionResult> ExportLandingPage(string email , CancellationToken cancellationToken )
-        {
-            var query = new ExportLandingPageQuery(email);
-
-            var result = await _mediator.Send(query, cancellationToken);
-
-            return Ok(result);
-        }
+    [HttpGet("export/{email}")]
+    public async Task<Result<TeacherLandingSettings>> ExportLandingPage(
+        string email,
+        CancellationToken cancellationToken
+    )
+    {
+        return await mediator.Send(new ExportLandingPageQuery(email), cancellationToken);
     }
+}

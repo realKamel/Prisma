@@ -1,12 +1,13 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Ardalis.Result;
 using FluentAssertions;
 using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Sections.Commands.CompleteSection;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Exceptions;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Sections;
 using Xunit;
@@ -16,8 +17,11 @@ namespace Prisma.Application.Tests.Features.Sections.Commands;
 public class CompleteSectionCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly ICurrentUserService _currentUserService = Substitute.For<ICurrentUserService>();
-    private readonly IRepository<SectionProgress, int> _progressRepo = Substitute.For<IRepository<SectionProgress, int>>();
+    private readonly ICurrentUserService _currentUserService =
+        Substitute.For<ICurrentUserService>();
+    private readonly IRepository<SectionProgress, int> _progressRepo = Substitute.For<
+        IRepository<SectionProgress, int>
+    >();
     private readonly CompleteSectionCommandHandler _sut;
 
     public CompleteSectionCommandHandlerTests()
@@ -34,10 +38,11 @@ public class CompleteSectionCommandHandlerTests
         var command = new CompleteSectionCommand(1);
 
         // Act
-        Func<Task> act = async () => await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(command, CancellationToken.None);
 
         // Assert
-        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("User must be authenticated.");
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Unauthorized);
     }
 
     [Fact]
@@ -46,17 +51,21 @@ public class CompleteSectionCommandHandlerTests
         // Arrange
         var studentId = Guid.NewGuid();
         _currentUserService.UserId.Returns(studentId);
-        _progressRepo.FirstOrDefaultAsync(
-                Arg.Any<SectionProgressByStudentAndSectionSpecification>(), Arg.Any<CancellationToken>())
+        _progressRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<SectionProgressByStudentAndSectionSpecification>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((SectionProgress?)null);
 
         var command = new CompleteSectionCommand(1);
 
         // Act
-        Func<Task> act = async () => await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(command, CancellationToken.None);
 
         // Assert
-        await act.Should().ThrowAsync<NotFoundException>();
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.NotFound);
     }
 
     [Fact]
@@ -64,11 +73,19 @@ public class CompleteSectionCommandHandlerTests
     {
         // Arrange
         var studentId = Guid.NewGuid();
-        var progress = new SectionProgress { Id = 1, IsCompleted = false, Percentage = 40 };
+        var progress = new SectionProgress
+        {
+            Id = 1,
+            IsCompleted = false,
+            Percentage = 40,
+        };
 
         _currentUserService.UserId.Returns(studentId);
-        _progressRepo.FirstOrDefaultAsync(
-                Arg.Any<SectionProgressByStudentAndSectionSpecification>(), Arg.Any<CancellationToken>())
+        _progressRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<SectionProgressByStudentAndSectionSpecification>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(progress);
 
         var command = new CompleteSectionCommand(1);
@@ -79,8 +96,6 @@ public class CompleteSectionCommandHandlerTests
         // Assert
         progress.IsCompleted.Should().BeTrue();
         progress.Percentage.Should().Be(100);
-
-        _progressRepo.Received(1).Update(progress);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -16,4 +16,15 @@ public class PagedLogsOrderByCreatedAtSpec<TResult> : Specification<AuditLog, TR
         .AsNoTracking()
         .Select(selector);
     }
+    public PagedLogsOrderByCreatedAtSpec(Expression<Func<AuditLog, bool>> expression, 
+        Expression<Func<AuditLog, TResult>> selector,
+        int? skip = null, int? take = null)
+    {
+
+        Query.Where(expression)
+            .OrderByDescending(l => l.CreatedAt)
+            .AsNoTracking()
+            .Select(selector);
+        if (take is not null) Query.Skip(skip ?? 0).Take(take.Value);
+    }
 }

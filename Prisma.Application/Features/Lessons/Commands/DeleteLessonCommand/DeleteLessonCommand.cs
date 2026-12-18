@@ -1,6 +1,6 @@
-﻿using MediatR;
-using Prisma.Application.Common.Responses.Generic;
+using Ardalis.Result;
+using Prisma.Application.Abstractions.Messaging;
 
 namespace Prisma.Application.Features.Lessons.Commands.DeleteLessonCommand;
 
-public record DeleteLessonCommand(int LessonId) : IRequest<Result<string>>;
+public sealed record DeleteLessonCommand(int LessonId) : ICommand<Result>;

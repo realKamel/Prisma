@@ -3,7 +3,7 @@ using Prisma.Domain.Entities.UserAggregate;
 
 namespace Prisma.Domain.Entities.QuizAggregate;
 
-public class AttemptAnswer : BaseEntity
+public sealed class AttemptAnswer : BaseEntity
 {
     public int QuizAttemptId { get; set; }
     public QuizAttempt QuizAttempt { get; set; }
@@ -20,4 +20,8 @@ public class AttemptAnswer : BaseEntity
     public decimal? Score { get; set; }
     public bool? IsCorrect { get; set; }
     public string? TextAnswer { get; set; }
+
+    // Client-generated, monotonic (time-based) sequence used to ignore stale writes.
+    public long ClientSeq { get; set; }
+    public uint Version { get; set; }
 }

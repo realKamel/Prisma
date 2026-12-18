@@ -3,13 +3,40 @@ using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Enums;
 
 namespace Prisma.Domain.Specifications.Enrollments;
-public class ActiveEnrollmentsSpec : Specification<Enrollment>
+
+public sealed class ActiveEnrollmentsSpec : Specification<Enrollment>
 {
-    public ActiveEnrollmentsSpec(DateTimeOffset? before = null)
+    public ActiveEnrollmentsSpec(Guid teacherId, DateTimeOffset? before = null)
     {
         Query
-            .Where(e => e.Status == EnrollmentStatus.Active
-                     && (before == null || e.CreatedAt <= before))
+            .Where(e =>
+                e.Status == EnrollmentStatus.Active
+                && e.Lesson!.TeacherId == teacherId
+                && (before == null || e.CreatedAt <= before)
+            )
             .AsNoTracking();
+    }
+
+    public ActiveEnrollmentsSpec(
+        Guid studentId,
+        int pageIndex,
+        int pageSize,
+        DateTimeOffset? before = null
+    )
+    {
+        Query
+            .Where(e =>
+                e.Status != EnrollmentStatus.Available
+                && e.StudentId == studentId
+                && (before == null || e.CreatedAt <= before)
+            )
+            // .Skip((pageIndex - 1) * pageSize)
+            // .Take(pageSize)
+            .Include(e => e.Lesson)
+                .ThenInclude(l => l.Teacher)
+            .Include(x => x.Lesson.Sections)
+                .ThenInclude(p => p.Progresses)
+            .AsSplitQuery()
+            .AsNoTrackingWithIdentityResolution();
     }
 }

@@ -5,13 +5,11 @@ namespace Prisma.Domain.Specifications.Students;
 
 public class ActiveStudentSpecification : Specification<Student>
 {
-    public ActiveStudentSpecification()
+    public ActiveStudentSpecification(Guid? teacherId = null)
     {
-        Query.Where(s => s.IsOnline).AsNoTracking();
-    }
-
-    public ActiveStudentSpecification(Guid teacherId)
-    {
-        Query.Where(s => s.IsOnline && s.TeacherId == teacherId).AsNoTracking();
+        Query
+            .Where(s => s.IsOnline
+                && (teacherId == null || s.TeacherStudents.Any(ts => ts.TeacherId == teacherId && !ts.IsKicked)))
+            .AsNoTracking();
     }
 }

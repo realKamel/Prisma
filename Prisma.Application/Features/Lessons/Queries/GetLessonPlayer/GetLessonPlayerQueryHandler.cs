@@ -1,123 +1,181 @@
-﻿using MediatR;
+using Ardalis.Result;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.ObjectStorage;
+using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Common.Responses.Generic;
+using Prisma.Application.Abstractions.VideoServices;
+using Prisma.Application.Common.DTOs;
+using Prisma.Domain.Aggregates.VideoLibraryAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Enums;
-using Prisma.Domain.Exceptions;
-using Prisma.Domain.Interfaces;
-using Prisma.Domain.Specifications.Lessons;
+using Prisma.Domain.ValueObjects.ContentDomain;
 
 namespace Prisma.Application.Features.Lessons.Queries.GetLessonPlayer;
 
-public class GetLessonPlayerQueryHandler(
-    IUnitOfWork unitOfWork,
+internal sealed class GetLessonPlayerQueryHandler(
+    IReadonlyAppDbContext appDbContext,
     ICurrentUserService currentUserService,
+    IVideoStreamServices videoStreamServices,
     IVideoStorageService videoStorageService,
-    IStorageService storageService) : IRequestHandler<GetLessonPlayerQuery, Result<LessonPlayerResult>>
+    IStorageService storageService,
+    TimeProvider timeProvider
+) : IRequestHandler<GetLessonPlayerQuery, Result<LessonPlayerResult>>
 {
-    public async Task<Result<LessonPlayerResult>> Handle(GetLessonPlayerQuery request,
-        CancellationToken cancellationToken)
+    private static readonly TimeDuration PlaybackUrlLifetime = TimeDuration.FromHours(1).Value;
+    private const int DefaultValidityDays = 30;
+
+    public async Task<Result<LessonPlayerResult>> Handle(
+        GetLessonPlayerQuery request,
+        CancellationToken cancellationToken
+    )
     {
         var studentId = currentUserService.UserId;
-        if (studentId == null)
-            throw new UnauthorizedException("User must be authenticated to access lesson player");
 
-        var lessonRepo = unitOfWork.GetOrCreateRepository<Lesson, int>();
-        var spec = new LessonPlayerWithDetailsSpecification(request.id);
-        var lesson = await lessonRepo.FirstOrDefaultAsync(spec, cancellationToken);
+        if (studentId is null)
+            return Result.Unauthorized();
+
+        var lesson = await appDbContext
+            .Entity<Lesson, int>()
+            .Where(lesson => lesson.PublicId == request.Id)
+            .Select(lesson => new LessonPlayerProjection
+            {
+                Id = lesson.PublicId,
+                Title = lesson.Title,
+                Description = lesson.Description,
+                ImageThumbnailUrl = lesson.ImageThumbnailUrl,
+                Subject = lesson.Teacher.Subject,
+                TeacherName = lesson.Teacher.FullName,
+                TeacherId = lesson.TeacherId,
+                Outcomes = lesson.Outcomes.ToList(),
+                Enrollment = lesson
+                    .Enrollments.Where(e => e.StudentId == studentId)
+                    .Select(e => new PlayerEnrollmentProjection
+                    {
+                        PublicId = e.PublicId,
+                        ExpiresAt = e.ExpiresAt,
+                        IsCompleted = e.IsCompleted,
+                    })
+                    .FirstOrDefault(),
+                Sections = lesson
+                    .Sections.Select(s => new PlayerSectionProjection
+                    {
+                        Id = s.Id,
+                        SortOrder = s.SortOrder,
+                        Title = s.Title,
+                        Duration = s.TimeDuration,
+                        PlaybackId = s.PlaybackId,
+                        ProviderVideoId = s.Video == null ? null : s.Video.ProviderVideoId,
+                        ThumbnailUrl = s.Video == null ? null : s.Video.ThumbnailUrl,
+                        IsVideoReady =
+                            s.Video != null
+                            && (
+                                s.Video.Status == VideoStatus.Finished
+                                || s.Video.Status == VideoStatus.JitPlaylistsCreated
+                            ),
+                        Progress = s
+                            .Progresses.Where(p => p.StudentId == studentId)
+                            .Select(p => new PlayerProgressProjection
+                            {
+                                IsCompleted = p.IsCompleted,
+                                WatchedSeconds = p.WatchedSeconds,
+                            })
+                            .FirstOrDefault(),
+                    })
+                    .OrderBy(x => x.SortOrder)
+                    .ToList(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (lesson is null)
-            throw new NotFoundException("Lesson", request.id);
+            return Result.NotFound($"Lesson with id '{request.Id}' was not found");
 
-        var enrollment = lesson.Enrollments?.FirstOrDefault(e => e.StudentId == studentId.Value);
-        var quiz = lesson.Quiz;
-        var attempt = quiz?.Attempts?.FirstOrDefault(a => a.StudentId == studentId.Value);
+        if (lesson.Enrollment is null)
+            return Result.Forbidden("You are not enrolled in this lesson.");
 
-        var assignment = lesson.Assignment;
-        var submission = assignment?.Submissions?.FirstOrDefault(a => a.StudentId == studentId.Value);
-        const string teacher = "أ. أحمد مصطفى";
-        const string subject = "لغه انجليزيه";
+        var library = await appDbContext
+            .Entity<VideoLibrary, int>()
+            .Where(vl =>
+                vl.TeacherId == lesson.TeacherId
+                && vl.Status == VideoLibraryStatus.Active
+                && vl.CdnHostname != null
+                && vl.ZoneSecurityKey != null
+            )
+            .Select(vl => new
+            {
+                CdnHostname = vl.CdnHostname!,
+                ZoneSecurityKey = vl.ZoneSecurityKey!,
+            })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var expiryDays = enrollment?.ExpiresAt is not null
-            ? (int)(enrollment.ExpiresAt.Value - DateTimeOffset.UtcNow).TotalDays
+        var teacher = lesson.TeacherName ?? string.Empty;
+        var subject = lesson.Subject ?? string.Empty;
+
+        var expiryDays = lesson.Enrollment?.ExpiresAt is not null
+            ? (int)(lesson.Enrollment.ExpiresAt.Value - timeProvider.GetUtcNow()).TotalDays
             : 0;
-        var sections = new List<SectionDto>();
-        foreach (var s in lesson.Sections ?? [])
-        {
-            var progress = s.Progresses?.FirstOrDefault(p => p.StudentId == studentId.Value);
-            var contentUrl = s.PlaybackId != null
-                ? await videoStorageService.GetVideoUrlAsync(s.PlaybackId)
-                : null;
 
-            sections.Add(new SectionDto
-            {
-                Id = s.SortOrder,
-                SectionId = s.Id,
-                Title = s.Title ?? string.Empty,
-                Duration = s.Duration.ToString(@"hh\:mm\:ss"),
-                IsCompleted = progress?.IsCompleted ?? false,
-                ContentUrl = contentUrl,
-                Progress = progress?.IsCompleted == true ? 100 : 0,
-                WatchedSeconds = progress?.WatchedSeconds ?? 0
-            });
-        }
+        var sections = new List<SectionDto>(lesson.Sections.Count);
 
-        var materials = new List<MaterialDto>();
-        foreach (var m in lesson.LessonMaterials ?? [])
+        foreach (var section in lesson.Sections)
         {
-            materials.Add(new MaterialDto
-            {
-                Title = m.Title ?? string.Empty,
-                DownloadUrl = m.DownloadUrl != null
-                    ? await storageService.GetDownloadUrlAsync(storageService.DefaultBucketName, m.DownloadUrl)
-                    : string.Empty,
-                Type = (int)m.Type switch
+            var playbackUrl =
+                library is not null
+                && section.ProviderVideoId is { } providerVideoId
+                && section.IsVideoReady
+                    ? videoStreamServices
+                        .GenerateSecuredPlaybackUrl(
+                            library.CdnHostname,
+                            providerVideoId,
+                            library.ZoneSecurityKey,
+                            PlaybackUrlLifetime
+                        )
+                        .AbsoluteUri
+                    : null;
+
+            var isCompleted = section.Progress?.IsCompleted ?? false;
+
+            sections.Add(
+                new SectionDto
                 {
-                    0 => "pdf",
-                    1 => "video",
-                    2 => "audio",
-                    _ => "unknown"
+                    Id = section.SortOrder,
+                    SectionId = section.Id,
+                    Title = section.Title,
+                    ThumbnailUrl = section.ThumbnailUrl?.AbsoluteUri,
+                    Duration = section.Duration?.ToDto() ?? new TimeDurationDto(),
+                    IsCompleted = isCompleted,
+                    // legacy playback id remains the fallback for older sections
+                    ContentUrl =
+                        section.PlaybackId is not null
+                            ? await videoStorageService.GetVideoUrlAsync(section.PlaybackId)
+                            : null,
+                    PlaybackUrls = playbackUrl,
+                    Progress = isCompleted ? 100 : 0,
+                    WatchedSeconds = section.Progress?.WatchedSeconds ?? 0,
                 }
-            });
+            );
         }
+
+        var videoPoster = lesson.ImageThumbnailUrl is not null
+            ? await storageService.GetDownloadUrlAsync(lesson.ImageThumbnailUrl)
+            : null;
 
         var result = new LessonPlayerResult
         {
             Id = lesson.Id,
             Title = lesson.Title ?? string.Empty,
             Category = $"{subject} · {lesson.Title}",
+            EnrollmentId = lesson.Enrollment?.PublicId ?? Guid.Empty,
             Subject = subject,
             Description = lesson.Description ?? string.Empty,
             Teacher = teacher,
-            VideoPoster = lesson.ImageThumbnailUrl ?? string.Empty,
-
-            ValidityDays = expiryDays > 0 ? expiryDays : 30,
-            Outcomes = lesson.Outcomes?.ToList() ?? new List<string>(),
-            Materials = materials,
-
-            Quiz = quiz is null ? null : new QuizDto
-            {
-                Id = quiz.Id,
-                QuestionsCount = quiz.Questions?.Count ?? 0,
-                DurationMinutes = (int)quiz.TimeInMinutes.TotalMinutes,
-                PassingScore = (int)quiz.TotalDegree,
-                IsAttempted = attempt != null,
-            },
-
-            Assignment = assignment is null
-                ? null
-                : new AssignmentDto
-                {
-                    Id = assignment.Id,
-                    ContentURL = assignment.ContentURL != null ?
-                    await storageService.GetDownloadUrlAsync(storageService.DefaultBucketName, assignment.ContentURL) : string.Empty,
-                    DueDate = assignment.DueDate.ToString("yyyy-MM-dd"),
-                    FileName = submission != null ? submission.Title! : string.Empty
-                },
-
-            Sections = sections
+            VideoPoster = videoPoster,
+            ValidityDays = expiryDays > 0 ? expiryDays : DefaultValidityDays,
+            Outcomes = lesson.Outcomes,
+            Sections = sections,
+            IsEnrollmentCompleted = lesson.Enrollment?.IsCompleted ?? false,
         };
 
-        return Result<LessonPlayerResult>.Success(result);
+        return result;
     }
 }

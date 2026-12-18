@@ -1,8 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using MediatR;
-using Prisma.Application.Common.Responses.Generic;
+using Ardalis.Result;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Features.Quizzes.Dtos;
 using Prisma.Domain.Entities.QuizAggregate;
 using Prisma.Domain.Enums;
@@ -11,14 +9,35 @@ using Prisma.Domain.Specifications.Quizzes;
 
 namespace Prisma.Application.Features.Quizzes.Queries.GetGradingList;
 
-public class GetGradingListQueryHandler(IUnitOfWork unitOfWork)
-    : IRequestHandler<GetGradingListQuery, Result<GradingListResponseDto>>
+internal sealed class GetGradingListQueryHandler(
+    IUnitOfWork unitOfWork,
+    ICurrentUserService currentUserService
+) : IQueryHandler<GetGradingListQuery, Result<GradingListResponseDto>>
 {
-    public async Task<Result<GradingListResponseDto>> Handle(GetGradingListQuery request, CancellationToken ct)
+    public async Task<Result<GradingListResponseDto>> Handle(
+        GetGradingListQuery request,
+        CancellationToken ct
+    )
     {
+        var userId = currentUserService.UserId;
+
+        if (!currentUserService.IsAuthenticated)
+        {
+            return Result.Unauthorized();
+        }
+
+        if (!currentUserService.WorkspaceId.HasValue)
+        {
+            return Result.Unauthorized("User is not associated with a teacher a or workspace");
+        }
+
+        var teacherId = currentUserService.WorkspaceId.Value;
+
         var attemptRepo = unitOfWork.GetOrCreateRepository<QuizAttempt, int>();
         var attempts = await attemptRepo.ListAsync(
-            new GradingAttemptsSpecification(request.Scope, request.QuizId), ct);
+            new GradingAttemptsSpecification(request.Scope, request.QuizId, teacherId),
+            ct
+        );
 
         // Apply search in-memory (student name or quiz title)
         var filtered = attempts.AsEnumerable();
@@ -27,10 +46,15 @@ public class GetGradingListQueryHandler(IUnitOfWork unitOfWork)
         {
             var search = request.Search.Trim();
             filtered = filtered.Where(a =>
-                $"{a.Student.FirstName} {a.Student.SecondName} {a.Student.ThirdName} {a.Student.LastName}"
-                    .Contains(search, StringComparison.OrdinalIgnoreCase)
-                || (a.Quiz.Title ?? string.Empty)
-                    .Contains(search, StringComparison.OrdinalIgnoreCase));
+                $"{a.Student.FirstName} {a.Student.SecondName} {a.Student.ThirdName} {a.Student.LastName}".Contains(
+                    search,
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || (a.Quiz.Title ?? string.Empty).Contains(
+                    search,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
         }
 
         // Apply status filter
@@ -40,7 +64,7 @@ public class GetGradingListQueryHandler(IUnitOfWork unitOfWork)
             {
                 "submitted" => filtered.Where(a => a.Status == QuizAttemptStatus.Submitted),
                 "graded" => filtered.Where(a => a.Status == QuizAttemptStatus.Graded),
-                _ => filtered
+                _ => filtered,
             };
         }
 
@@ -58,8 +82,16 @@ public class GetGradingListQueryHandler(IUnitOfWork unitOfWork)
             {
                 AttemptId = a.Id,
                 StudentId = a.StudentId,
-                StudentName = string.Join(" ", new[] { a.Student.FirstName, a.Student.SecondName, a.Student.ThirdName, a.Student.LastName }
-                                    .Where(s => !string.IsNullOrWhiteSpace(s))),
+                StudentName = string.Join(
+                    " ",
+                    new[]
+                    {
+                        a.Student.FirstName,
+                        a.Student.SecondName,
+                        a.Student.ThirdName,
+                        a.Student.LastName,
+                    }.Where(s => !string.IsNullOrWhiteSpace(s))
+                ),
                 QuizId = a.QuizId,
                 QuizTitle = a.Quiz.Title ?? string.Empty,
                 SubmittedAt = a.SubmittedAt,
@@ -74,10 +106,10 @@ public class GetGradingListQueryHandler(IUnitOfWork unitOfWork)
                 // Show 0 if no attempt exists
                 TabSwitchCount = a?.TabSwitchCount ?? 0,
                 CopyPasteAttemptCount = a?.CopyPasteAttemptCount ?? 0,
-
-                HeldForSecurityReview = a?.Status == QuizAttemptStatus.Submitted
-                && a.Answers.All(ans => ans.Score != null) 
-                && (a.TabSwitchCount + a.CopyPasteAttemptCount) > 0 
+                HeldForSecurityReview =
+                    a?.Status == QuizAttemptStatus.Submitted
+                    && a.Answers.All(ans => ans.Score != null)
+                    && (a.TabSwitchCount + a.CopyPasteAttemptCount) > 0,
             })
             .ToList();
 
@@ -86,7 +118,7 @@ public class GetGradingListQueryHandler(IUnitOfWork unitOfWork)
             Items = items,
             TotalCount = totalCount,
             Page = page,
-            PageSize = pageSize
+            PageSize = pageSize,
         };
     }
 }

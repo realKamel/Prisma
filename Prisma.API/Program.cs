@@ -1,10 +1,9 @@
-using System.Text;
 using Prisma.API.Extensions;
-using Prisma.API.Middlewares;
-using Prisma.Infrastructure;
+using Prisma.Infrastructure.DependenciesInjections;
 using Serilog;
 using Serilog.Exceptions;
 using Serilog.Exceptions.Core;
+using Wolverine.Http;
 
 namespace Prisma.API;
 
@@ -17,7 +16,8 @@ public class Program
             .Enrich.WithExceptionDetails(
                 new DestructuringOptionsBuilder()
                     .WithDefaultDestructurers()
-                    .WithRootName("Exception"))
+                    .WithRootName("Exception")
+            )
             .CreateBootstrapLogger();
 
         try
@@ -27,38 +27,49 @@ public class Program
             var builder = WebApplication.CreateBuilder(args);
 
             builder.Services.AddWebAppServices(builder.Configuration, builder.Environment);
+            builder.AddAiAgents(builder.Configuration);
 
-            builder.AddAiAgents();
-
-            builder.AddWorkflows();
+            builder.Host.UseWolverineWithConfiguration(builder.Configuration);
 
             var app = builder.Build();
 
             await app.UseDataSeedingAsync();
 
-            app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
+            // Enable forwarded headers if running behind IIS/Reverse Proxy
+            app.UseForwardedHeaders();
 
-            //app.UseForwardedHeaders();
-            //app.UseHttpsRedirection();
+            app.UseExceptionHandler();
+
             app.UseSerilogRequestLogging();
 
             if (app.Environment.IsDevelopment())
             {
-                app.MapOpenApi();
-                app.UseSwaggerUI((options) =>
-                {
-                    options.SwaggerEndpoint("/openapi/v1.json", "Prisma API V1");
-                    options.RoutePrefix = "swagger";
-                });
+                app.MapOpenApi().WithDocumentPerVersion();
+                app.UseDeveloperExceptionPage();
+                app.UseSwaggerUI(
+                    (options) =>
+                    {
+                        options.SwaggerEndpoint("/openapi/v1.json", "Wasla API V1");
+                        options.RoutePrefix = "swagger";
+                    }
+                );
             }
 
             app.UseRouting();
 
-            app.UseCors("CorsPolicy");
+            if (app.Environment.IsDevelopment())
+            {
+                app.UseCors("TusLocal");
+                app.UseCors("CorsPolicy");
+            }
+
+            app.UseLocalization();
 
             app.UseHangfireUi();
 
             app.UseAuthentication();
+
+            app.UseRateLimiter();
 
             app.UseOutputCache();
 
@@ -66,11 +77,17 @@ public class Program
 
             app.UseRecurringJobs();
 
-            app.MapHealthChecks();
+            app.MapPrometheusScrapingEndpoint();
 
-            app.MapOpenAiResponses(app.Environment);
+            app.MapAppHealthChecks();
+
+            app.MapTusEndpoints();
 
             app.MapControllers();
+
+            app.MapWolverineEndpoints();
+
+            app.MapHubs();
 
             await app.RunAsync();
         }

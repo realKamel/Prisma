@@ -1,5 +1,6 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Assignments.Commands.GradeAssignmentSubmission;
 using Prisma.Domain.Entities.LessonAggregate;
@@ -8,20 +9,23 @@ using Prisma.Domain.Specifications.Assignments;
 
 namespace Prisma.Application.Tests.Features.Assignments.Commands.GradeAssignmentSubmission;
 
-
 public class GradeAssignmentSubmissionCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly ICurrentUserService _currentUserService = Substitute.For<ICurrentUserService>();
-    private readonly IRepository<AssignmentSubmission, int> _submissionRepository =
-        Substitute.For<IRepository<AssignmentSubmission, int>>();
+    private readonly ICurrentUserService _currentUserService =
+        Substitute.For<ICurrentUserService>();
+    private readonly IRepository<AssignmentSubmission, int> _submissionRepository = Substitute.For<
+        IRepository<AssignmentSubmission, int>
+    >();
 
     private readonly Guid _currentUserId = Guid.NewGuid();
     private readonly GradeAssignmentSubmissionCommandHandler _handler;
 
     public GradeAssignmentSubmissionCommandHandlerTests()
     {
-        _unitOfWork.GetOrCreateRepository<AssignmentSubmission, int>().Returns(_submissionRepository);
+        _unitOfWork
+            .GetOrCreateRepository<AssignmentSubmission, int>()
+            .Returns(_submissionRepository);
         _currentUserService.UserId.Returns(_currentUserId);
 
         _handler = new GradeAssignmentSubmissionCommandHandler(_unitOfWork, _currentUserService);
@@ -36,9 +40,10 @@ public class GradeAssignmentSubmissionCommandHandlerTests
         string? notes = null,
         bool isBeingGraded = false,
         DateTimeOffset? gradingStartedAt = null,
-        Guid? gradingByUserId = null)
+        Guid? gradingByUserId = null
+    )
     {
-        var assignment = new Assignment { Id = 10, Grade = maxScore };
+        var assignment = new Assignment { Id = 10, TotalMarks = maxScore };
 
         return new AssignmentSubmission
         {
@@ -50,13 +55,16 @@ public class GradeAssignmentSubmissionCommandHandlerTests
             IsBeingGraded = isBeingGraded,
             GradingStartedAt = gradingStartedAt,
             GradingByUserId = gradingByUserId,
-            SubmittedAt = DateTimeOffset.UtcNow.AddDays(-1)
+            SubmittedAt = DateTimeOffset.UtcNow.AddDays(-1),
         };
     }
 
     private void SetupSubmission(AssignmentSubmission? submission) =>
         _submissionRepository
-            .FirstOrDefaultAsync(Arg.Any<SubmissionWithAssignmentSpecification>(), Arg.Any<CancellationToken>())
+            .FirstOrDefaultAsync(
+                Arg.Any<SubmissionWithAssignmentSpecification>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(submission);
 
     // ---------- Tests ----------
@@ -69,11 +77,13 @@ public class GradeAssignmentSubmissionCommandHandlerTests
 
         // Act
         var result = await _handler.Handle(
-            new GradeAssignmentSubmissionCommand(999, 50, "Good"), CancellationToken.None);
+            new GradeAssignmentSubmissionCommand(999, 50, "Good"),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Succeeded.Should().BeFalse();
-        result.Message.Should().Be("التسليم غير موجود");
+        result.IsSuccess.Should().BeFalse();
+        result.GetResultMessage().Should().Be("التسليم غير موجود");
 
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -87,11 +97,13 @@ public class GradeAssignmentSubmissionCommandHandlerTests
 
         // Act
         var result = await _handler.Handle(
-            new GradeAssignmentSubmissionCommand(submission.Id, 75, "Too high"), CancellationToken.None);
+            new GradeAssignmentSubmissionCommand(submission.Id, 75, "Too high"),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Succeeded.Should().BeFalse();
-        result.Message.Should().Be("الدرجة (75) أكبر من الدرجة الكاملة (50)");
+        result.IsSuccess.Should().BeFalse();
+        result.GetResultMessage().Should().Be("الدرجة (75) أكبر من الدرجة الكاملة (50)");
 
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -104,16 +116,19 @@ public class GradeAssignmentSubmissionCommandHandlerTests
         var submission = CreateSubmission(
             isBeingGraded: true,
             gradingStartedAt: DateTimeOffset.UtcNow.AddMinutes(-5),
-            gradingByUserId: otherUserId);
+            gradingByUserId: otherUserId
+        );
         SetupSubmission(submission);
 
         // Act
         var result = await _handler.Handle(
-            new GradeAssignmentSubmissionCommand(submission.Id, 50, "Good"), CancellationToken.None);
+            new GradeAssignmentSubmissionCommand(submission.Id, 50, "Good"),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Succeeded.Should().BeFalse();
-        result.Message.Should().Be("التسليم ده بيتصحح دلوقتي من شخص تاني");
+        result.IsSuccess.Should().BeFalse();
+        result.GetResultMessage().Should().Be("التسليم ده بيتصحح دلوقتي من شخص تاني");
 
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         submission.Score.Should().BeNull(); // grading not applied
@@ -126,16 +141,19 @@ public class GradeAssignmentSubmissionCommandHandlerTests
         var submission = CreateSubmission(
             isBeingGraded: true,
             gradingStartedAt: DateTimeOffset.UtcNow.AddMinutes(-5),
-            gradingByUserId: _currentUserId);
+            gradingByUserId: _currentUserId
+        );
         SetupSubmission(submission);
 
         // Act
         var result = await _handler.Handle(
-            new GradeAssignmentSubmissionCommand(submission.Id, 90, "Great job"), CancellationToken.None);
+            new GradeAssignmentSubmissionCommand(submission.Id, 90, "Great job"),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Succeeded.Should().BeTrue();
-        result.Message.Should().Be("تم حفظ التصحيح بنجاح");
+        result.IsSuccess.Should().BeTrue();
+        result.GetResultMessage().Should().Be("تم حفظ التصحيح بنجاح");
 
         submission.Score.Should().Be(90);
         submission.Notes.Should().Be("Great job");
@@ -154,15 +172,18 @@ public class GradeAssignmentSubmissionCommandHandlerTests
         var submission = CreateSubmission(
             isBeingGraded: true,
             gradingStartedAt: DateTimeOffset.UtcNow.AddMinutes(-31),
-            gradingByUserId: otherUserId);
+            gradingByUserId: otherUserId
+        );
         SetupSubmission(submission);
 
         // Act
         var result = await _handler.Handle(
-            new GradeAssignmentSubmissionCommand(submission.Id, 60, null), CancellationToken.None);
+            new GradeAssignmentSubmissionCommand(submission.Id, 60, null),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Succeeded.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue();
         submission.Score.Should().Be(60);
         submission.IsBeingGraded.Should().BeFalse();
         submission.GradingByUserId.Should().BeNull();
@@ -179,10 +200,12 @@ public class GradeAssignmentSubmissionCommandHandlerTests
 
         // Act
         var result = await _handler.Handle(
-            new GradeAssignmentSubmissionCommand(submission.Id, 40, "Note"), CancellationToken.None);
+            new GradeAssignmentSubmissionCommand(submission.Id, 40, "Note"),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Succeeded.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue();
         submission.Score.Should().Be(40);
         submission.Notes.Should().Be("Note");
 
@@ -198,10 +221,12 @@ public class GradeAssignmentSubmissionCommandHandlerTests
 
         // Act
         var result = await _handler.Handle(
-            new GradeAssignmentSubmissionCommand(submission.Id, 100, "Perfect"), CancellationToken.None);
+            new GradeAssignmentSubmissionCommand(submission.Id, 100, "Perfect"),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Succeeded.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue();
         submission.Score.Should().Be(100);
     }
 
@@ -214,10 +239,12 @@ public class GradeAssignmentSubmissionCommandHandlerTests
 
         // Act
         var result = await _handler.Handle(
-            new GradeAssignmentSubmissionCommand(submission.Id, 50, null), CancellationToken.None);
+            new GradeAssignmentSubmissionCommand(submission.Id, 50, null),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Succeeded.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue();
         submission.Notes.Should().BeNull();
     }
 }

@@ -1,4 +1,3 @@
-﻿
 using NSubstitute;
 using Prisma.Application.Features.Quizzes.Commands.DeleteQuiz;
 using Prisma.Domain.Entities.LessonAggregate;
@@ -10,12 +9,22 @@ using Prisma.Domain.Specifications.Quizzes;
 
 namespace Prisma.Application.Tests.Features.Quizzes.Commands.DeleteQuiz;
 
-
 public class DeleteQuizCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly IRepository<Quiz, int> _quizRepository = Substitute.For<IRepository<Quiz, int>>();
-    private readonly IRepository<Lesson, int> _lessonRepository = Substitute.For<IRepository<Lesson, int>>();
+
+    private readonly IRepository<Quiz, int> _quizRepository = Substitute.For<
+        IRepository<Quiz, int>
+    >();
+
+    private readonly IRepository<Lesson, int> _lessonRepository = Substitute.For<
+        IRepository<Lesson, int>
+    >();
+
+    private readonly IRepository<QuizAttempt, int> _attemptRepository = Substitute.For<
+        IRepository<QuizAttempt, int>
+    >();
+
     private readonly DeleteQuizCommandHandler _handler;
 
     private static readonly DeleteQuizCommand ValidCommand = new(QuizId: 1);
@@ -24,6 +33,7 @@ public class DeleteQuizCommandHandlerTests
     {
         _unitOfWork.GetOrCreateRepository<Quiz, int>().Returns(_quizRepository);
         _unitOfWork.GetOrCreateRepository<Lesson, int>().Returns(_lessonRepository);
+        _unitOfWork.GetOrCreateRepository<QuizAttempt, int>().Returns(_attemptRepository);
 
         _handler = new DeleteQuizCommandHandler(_unitOfWork);
     }
@@ -33,24 +43,30 @@ public class DeleteQuizCommandHandlerTests
     private static Quiz CreateQuiz(
         int id = 1,
         QuizScope scope = QuizScope.ComprehensiveExam,
-        int? lessonId = null,
-        IEnumerable<QuizAttempt>? attempts = null) =>
+        int? lessonId = null
+    ) =>
         new()
         {
             Id = id,
             Title = "Quiz",
             Scope = scope,
             LessonId = lessonId,
-            Attempts = attempts?.ToList() ?? new List<QuizAttempt>()
         };
-
-    private static QuizAttempt CreateAttempt(QuizAttemptStatus status) =>
-        new() { Status = status, StartedAt = DateTimeOffset.UtcNow };
 
     private void SetupQuiz(Quiz? quiz) =>
         _quizRepository
-            .FirstOrDefaultAsync(Arg.Any<QuizByIdForDeleteSpecification>(), Arg.Any<CancellationToken>())
+            .FirstOrDefaultAsync(Arg.Any<QuizByIdSpecification>(), Arg.Any<CancellationToken>())
             .Returns(quiz);
+
+    private void SetupHasSubmittedAttempts(bool hasAttempts)
+    {
+        _attemptRepository
+            .AnyAsync(
+                Arg.Any<SubmittedAttemptsForQuizSpecification>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(hasAttempts);
+    }
 
     #endregion
 
@@ -66,8 +82,8 @@ public class DeleteQuizCommandHandlerTests
         var result = await _handler.Handle(ValidCommand, CancellationToken.None);
 
         // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal("الاختبار غير موجود", result.Message);
+        Assert.False(result.IsSuccess);
+        Assert.Equal("الاختبار غير موجود", result.GetResultMessage());
 
         _quizRepository.DidNotReceive().Update(Arg.Any<Quiz>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -77,53 +93,23 @@ public class DeleteQuizCommandHandlerTests
     public async Task Handle_WhenQuizHasSubmittedAttempt_ReturnsFailureAndDoesNotDelete()
     {
         // Arrange
-        var quiz = CreateQuiz(attempts: [CreateAttempt(QuizAttemptStatus.Submitted)]);
+        var quiz = CreateQuiz();
         SetupQuiz(quiz);
+        SetupHasSubmittedAttempts(true);
 
         // Act
         var result = await _handler.Handle(ValidCommand, CancellationToken.None);
 
         // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal("مينفعش تحذف/ي اختبار عنده محاولات مسلمة أو متصححة", result.Message);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(
+            "مينفعش تحذف/ي اختبار عنده محاولات مسلمة أو متصححة",
+            result.GetResultMessage()
+        );
         Assert.False(quiz.IsDeleted);
 
         _quizRepository.DidNotReceive().Update(Arg.Any<Quiz>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Handle_WhenQuizHasGradedAttempt_ReturnsFailureAndDoesNotDelete()
-    {
-        // Arrange
-        var quiz = CreateQuiz(attempts: [CreateAttempt(QuizAttemptStatus.Graded)]);
-        SetupQuiz(quiz);
-
-        // Act
-        var result = await _handler.Handle(ValidCommand, CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
-        Assert.False(quiz.IsDeleted);
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Handle_WhenOneAttemptIsInProgressAndAnotherIsSubmitted_ReturnsFailure()
-    {
-        // Arrange - a single non-InProgress attempt is enough to block deletion
-        var quiz = CreateQuiz(attempts:
-        [
-            CreateAttempt(QuizAttemptStatus.InProgress),
-            CreateAttempt(QuizAttemptStatus.Submitted)
-        ]);
-        SetupQuiz(quiz);
-
-        // Act
-        var result = await _handler.Handle(ValidCommand, CancellationToken.None);
-
-        // Assert
-        Assert.False(result.Succeeded);
     }
 
     #endregion
@@ -131,22 +117,22 @@ public class DeleteQuizCommandHandlerTests
     #region Successful deletion
 
     [Fact]
-    public async Task Handle_WhenQuizHasNoAttempts_SoftDeletesSuccessfully()
+    public async Task Handle_WhenQuizHasNoSubmittedAttempts_SoftDeletesSuccessfully()
     {
         // Arrange
         var quiz = CreateQuiz();
         SetupQuiz(quiz);
+        SetupHasSubmittedAttempts(false);
 
         // Act
         var result = await _handler.Handle(ValidCommand, CancellationToken.None);
 
         // Assert
-        Assert.True(result.Succeeded);
-        Assert.Equal("تم حذف الاختبار بنجاح", result.Message);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("تم حذف الاختبار بنجاح", result.GetResultMessage());
         Assert.True(quiz.IsDeleted);
         Assert.NotNull(quiz.DeletedAt);
 
-        _quizRepository.Received(1).Update(quiz);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -154,18 +140,18 @@ public class DeleteQuizCommandHandlerTests
     public async Task Handle_WhenAllAttemptsAreInProgress_SoftDeletesSuccessfully()
     {
         // Arrange
-        var quiz = CreateQuiz(attempts:
-        [
-            CreateAttempt(QuizAttemptStatus.InProgress),
-            CreateAttempt(QuizAttemptStatus.InProgress)
-        ]);
+        var quiz = CreateQuiz();
+
         SetupQuiz(quiz);
+
+        // InProgress attempts are ignored by the specification
+        SetupHasSubmittedAttempts(false);
 
         // Act
         var result = await _handler.Handle(ValidCommand, CancellationToken.None);
 
         // Assert
-        Assert.True(result.Succeeded);
+        Assert.True(result.IsSuccess);
         Assert.True(quiz.IsDeleted);
     }
 
@@ -178,9 +164,16 @@ public class DeleteQuizCommandHandlerTests
     {
         // Arrange
         var quiz = CreateQuiz(scope: QuizScope.LessonQuiz, lessonId: 10);
-        var lesson = new Lesson { Id = 10, Title = "Lesson", QuizId = quiz.Id };
+        var lesson = new Lesson
+        {
+            Id = 10,
+            Title = "Lesson",
+            QuizId = quiz.Id,
+        };
 
         SetupQuiz(quiz);
+        SetupHasSubmittedAttempts(false);
+
         _lessonRepository
             .FirstOrDefaultAsync(Arg.Any<LessonByIdSpecification>(), Arg.Any<CancellationToken>())
             .Returns(lesson);
@@ -189,7 +182,7 @@ public class DeleteQuizCommandHandlerTests
         var result = await _handler.Handle(ValidCommand, CancellationToken.None);
 
         // Assert
-        Assert.True(result.Succeeded);
+        Assert.True(result.IsSuccess);
         Assert.Null(lesson.QuizId);
     }
 
@@ -208,7 +201,7 @@ public class DeleteQuizCommandHandlerTests
         var result = await _handler.Handle(ValidCommand, CancellationToken.None);
 
         // Assert
-        Assert.True(result.Succeeded);
+        Assert.True(result.IsSuccess);
         Assert.True(quiz.IsDeleted);
     }
 
@@ -223,9 +216,10 @@ public class DeleteQuizCommandHandlerTests
         var result = await _handler.Handle(ValidCommand, CancellationToken.None);
 
         // Assert
-        Assert.True(result.Succeeded);
-        await _lessonRepository.DidNotReceive().FirstOrDefaultAsync(
-            Arg.Any<LessonByIdSpecification>(), Arg.Any<CancellationToken>());
+        Assert.True(result.IsSuccess);
+        await _lessonRepository
+            .DidNotReceive()
+            .FirstOrDefaultAsync(Arg.Any<LessonByIdSpecification>(), Arg.Any<CancellationToken>());
     }
 
     #endregion

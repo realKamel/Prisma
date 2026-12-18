@@ -1,15 +1,15 @@
+using Ardalis.Result;
 using FluentAssertions;
 using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.RedeemCodes.Queries.GetCodeBatchDetail;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
 using Prisma.Domain.Entities.UserAggregate;
-using Prisma.Domain.Exceptions;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.RedeemCodes;
-
-using RedeemCodeEntity = Prisma.Domain.Entities.PaymentAggregate.RedeemCode;
+using RedeemCodeEntity = Prisma.Domain.Aggregates.PaymentAggregate.RedeemCode;
 
 namespace Prisma.Application.Tests.Features.RedeemCodes.Queries;
 
@@ -17,7 +17,11 @@ public class GetCodeBatchDetailQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
-    private readonly IRepository<RedeemCodeEntity, int> _batchRepo = Substitute.For<IRepository<RedeemCodeEntity, int>>();
+
+    private readonly IRepository<RedeemCodeEntity, int> _batchRepo = Substitute.For<
+        IRepository<RedeemCodeEntity, int>
+    >();
+
     private readonly GetCodeBatchDetailQueryHandler _sut;
 
     private readonly Guid _teacherId = Guid.NewGuid();
@@ -40,9 +44,9 @@ public class GetCodeBatchDetailQueryHandlerTests
         {
             Id = 1,
             AcademicYearId = 1,
-            AcademicYear = new AcademicYear { Title = "الأول الثانوي" },
+            AcademicYear = new AcademicYear("الأول الثانوي"),
             LessonId = 1,
-            Lesson = new Domain.Entities.LessonAggregate.Lesson { Title = "الكهرباء الساكنة" },
+            Lesson = new Lesson { Title = "الكهرباء الساكنة" },
             TotalCodes = 2,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-2),
             GeneratedCodes = new List<GeneratedCode>
@@ -72,25 +76,27 @@ public class GetCodeBatchDetailQueryHandlerTests
             },
         };
 
-        _batchRepo.FirstOrDefaultAsync(
-            Arg.Any<CodeBatchByIdSpecification>(),
-            Arg.Any<CancellationToken>())
+        _batchRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<CodeBatchByIdSpecification>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(fakeBatch);
 
         // Act
         var result = await _sut.Handle(new GetCodeBatchDetailQuery(1), CancellationToken.None);
 
         // Assert
-        result.Succeeded.Should().BeTrue();
-        result.Data.Codes.Should().HaveCount(2);
-        result.Data.UsedCodes.Should().Be(1);
-        result.Data.TotalCodes.Should().Be(2);
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Codes.Should().HaveCount(2);
+        result.Value.UsedCodes.Should().Be(1);
+        result.Value.TotalCodes.Should().Be(2);
 
-        var usedCode = result.Data.Codes.First(c => c.Code == "ABCD-EFGH");
+        var usedCode = result.Value.Codes.First(c => c.Code == "ABCD-EFGH");
         usedCode.Status.Should().Be("used");
         usedCode.UsedBy.Should().Be("محمد أحمد");
 
-        var availableCode = result.Data.Codes.First(c => c.Code == "IJKL-MNOP");
+        var availableCode = result.Value.Codes.First(c => c.Code == "IJKL-MNOP");
         availableCode.Status.Should().Be("available");
         availableCode.UsedBy.Should().BeEmpty();
     }
@@ -99,16 +105,19 @@ public class GetCodeBatchDetailQueryHandlerTests
     public async Task Handle_WhenBatchNotFound_ThrowsNotFoundException()
     {
         // Arrange
-        _batchRepo.FirstOrDefaultAsync(
-            Arg.Any<CodeBatchByIdSpecification>(),
-            Arg.Any<CancellationToken>())
+        _batchRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<CodeBatchByIdSpecification>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((RedeemCodeEntity?)null);
 
         // Act
-        var act = () => _sut.Handle(new GetCodeBatchDetailQuery(99), CancellationToken.None);
+        var result = await _sut.Handle(new GetCodeBatchDetailQuery(99), CancellationToken.None);
 
         // Assert
-        await act.Should().ThrowAsync<NotFoundException>();
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.NotFound);
     }
 
     [Fact]
@@ -118,9 +127,10 @@ public class GetCodeBatchDetailQueryHandlerTests
         _currentUser.UserId.Returns((Guid?)null);
 
         // Act
-        var act = () => _sut.Handle(new GetCodeBatchDetailQuery(1), CancellationToken.None);
+        var result = await _sut.Handle(new GetCodeBatchDetailQuery(1), CancellationToken.None);
 
         // Assert
-        await act.Should().ThrowAsync<UnauthorizedException>();
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Unauthorized);
     }
 }

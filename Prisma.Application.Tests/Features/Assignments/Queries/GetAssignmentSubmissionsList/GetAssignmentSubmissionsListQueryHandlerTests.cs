@@ -1,10 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using Ardalis.Specification;
 using FluentAssertions;
 using NSubstitute;
-using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Features.Assignments.Queries.GetAssignmentSubmissionsList;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
@@ -13,16 +10,28 @@ using Prisma.Domain.Interfaces;
 
 namespace Prisma.Application.Tests.Features.Assignments.Queries.GetAssignmentSubmissionsList;
 
-
 public class GetAssignmentSubmissionsListQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly ICurrentUserService _currentUserService = Substitute.For<ICurrentUserService>();
 
-    private readonly IRepository<Assignment, int> _assignmentRepository = Substitute.For<IRepository<Assignment, int>>();
-    private readonly IRepository<Enrollment, int> _enrollmentRepository = Substitute.For<IRepository<Enrollment, int>>();
-    private readonly IRepository<AssignmentSubmission, int> _submissionRepository = Substitute.For<IRepository<AssignmentSubmission, int>>();
-    private readonly IRepository<User, Guid> _userRepository = Substitute.For<IRepository<User, Guid>>();
+    private readonly ICurrentUserService _currentUserService =
+        Substitute.For<ICurrentUserService>();
+
+    private readonly IRepository<Assignment, int> _assignmentRepository = Substitute.For<
+        IRepository<Assignment, int>
+    >();
+
+    private readonly IRepository<Enrollment, int> _enrollmentRepository = Substitute.For<
+        IRepository<Enrollment, int>
+    >();
+
+    private readonly IRepository<AssignmentSubmission, int> _submissionRepository = Substitute.For<
+        IRepository<AssignmentSubmission, int>
+    >();
+
+    private readonly IRepository<User, Guid> _userRepository = Substitute.For<
+        IRepository<User, Guid>
+    >();
 
     private readonly GetAssignmentSubmissionsListQueryHandler _handler;
 
@@ -30,27 +39,49 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
     {
         _unitOfWork.GetOrCreateRepository<Assignment, int>().Returns(_assignmentRepository);
         _unitOfWork.GetOrCreateRepository<Enrollment, int>().Returns(_enrollmentRepository);
-        _unitOfWork.GetOrCreateRepository<AssignmentSubmission, int>().Returns(_submissionRepository);
+        _unitOfWork
+            .GetOrCreateRepository<AssignmentSubmission, int>()
+            .Returns(_submissionRepository);
         _unitOfWork.GetOrCreateRepository<User, Guid>().Returns(_userRepository);
 
         _currentUserService.UserId.Returns(Guid.NewGuid());
-
         _handler = new GetAssignmentSubmissionsListQueryHandler(_unitOfWork, _currentUserService);
     }
 
     // ---------- Helpers ----------
 
     private static GetAssignmentSubmissionsListQuery CreateQuery(
-        string? search = null, int? lessonId = null, string? status = null, int page = 1, int pageSize = 20) =>
-        new(search, lessonId, status, page, pageSize);
+        string? search = null,
+        int? lessonId = null,
+        string? status = null,
+        int page = 1,
+        int pageSize = 20
+    ) => new(search, lessonId, status, page, pageSize);
 
-    private static Lesson CreateLesson(int id, string title = "Lesson") => new() { Id = id, Title = title };
+    private static Lesson CreateLesson(int id, string title = "Lesson") =>
+        new() { Id = id, Title = title };
 
-    private static Assignment CreateAssignment(int id, int lessonId, Lesson lesson, int grade = 100) =>
-        new() { Id = id, LessonId = lessonId, Lesson = lesson, Grade = grade };
+    private static Assignment CreateAssignment(
+        int id,
+        int lessonId,
+        Lesson lesson,
+        int grade = 100
+    ) =>
+        new()
+        {
+            Id = id,
+            LessonId = lessonId,
+            Lesson = lesson,
+            Grade = grade,
+        };
 
     private static Student CreateStudent(string firstName = "John", string lastName = "Doe") =>
-        new() { Id = Guid.NewGuid(), FirstName = firstName, LastName = lastName };
+        new()
+        {
+            Id = Guid.NewGuid(),
+            FirstName = firstName,
+            LastName = lastName,
+        };
 
     private static Enrollment CreateEnrollment(int lessonId, Student student) =>
         new() { LessonId = lessonId, Student = student };
@@ -64,7 +95,8 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         DateTimeOffset? gradingStartedAt = null,
         Guid? gradingByUserId = null,
         DateTimeOffset? submittedAt = null,
-        string? fileUrl = "file.pdf") =>
+        string? fileUrl = "file.pdf"
+    ) =>
         new()
         {
             Id = id,
@@ -75,14 +107,15 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
             GradingStartedAt = gradingStartedAt,
             GradingByUserId = gradingByUserId,
             SubmittedAt = submittedAt ?? DateTimeOffset.UtcNow.AddDays(-1),
-            FileUrl = fileUrl
+            FileUrl = fileUrl,
         };
 
     private void SetupRepositories(
         List<Assignment> assignments,
         List<Enrollment>? enrollments = null,
         List<AssignmentSubmission>? submissions = null,
-        List<User>? gradingUsers = null)
+        List<User>? gradingUsers = null
+    )
     {
         _assignmentRepository
             .ListAsync(Arg.Any<ISpecification<Assignment>>(), Arg.Any<CancellationToken>())
@@ -93,7 +126,10 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
             .Returns(enrollments ?? new List<Enrollment>());
 
         _submissionRepository
-            .ListAsync(Arg.Any<ISpecification<AssignmentSubmission>>(), Arg.Any<CancellationToken>())
+            .ListAsync(
+                Arg.Any<ISpecification<AssignmentSubmission>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(submissions ?? new List<AssignmentSubmission>());
 
         _userRepository
@@ -113,14 +149,19 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var result = await _handler.Handle(CreateQuery(), CancellationToken.None);
 
         // Assert
-        result.Succeeded.Should().BeTrue();
-        result.Data.Items.Should().BeEmpty();
-        result.Data.TotalCount.Should().Be(0);
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Items.Should().BeEmpty();
+        result.Value.TotalCount.Should().Be(0);
 
-        await _enrollmentRepository.DidNotReceive()
+        await _enrollmentRepository
+            .DidNotReceive()
             .ListAsync(Arg.Any<ISpecification<Enrollment>>(), Arg.Any<CancellationToken>());
-        await _submissionRepository.DidNotReceive()
-            .ListAsync(Arg.Any<ISpecification<AssignmentSubmission>>(), Arg.Any<CancellationToken>());
+        await _submissionRepository
+            .DidNotReceive()
+            .ListAsync(
+                Arg.Any<ISpecification<AssignmentSubmission>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -137,15 +178,19 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
 
         SetupRepositories(
             new List<Assignment> { assignmentA, assignmentB },
-            new List<Enrollment> { enrollmentA });
+            new List<Enrollment> { enrollmentA }
+        );
 
         // Act
-        var result = await _handler.Handle(CreateQuery(lessonId: lessonA.Id), CancellationToken.None);
+        var result = await _handler.Handle(
+            CreateQuery(lessonId: lessonA.Id),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Data.Items.Should().ContainSingle();
-        result.Data.Items[0].AssignmentId.Should().Be(assignmentA.Id);
-        result.Data.Items[0].LessonTitle.Should().Be("Lesson A");
+        result.Value.Items.Should().ContainSingle();
+        result.Value.Items[0].AssignmentId.Should().Be(assignmentA.Id);
+        result.Value.Items[0].LessonTitle.Should().Be("Lesson A");
     }
 
     [Fact]
@@ -162,8 +207,8 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var result = await _handler.Handle(CreateQuery(), CancellationToken.None);
 
         // Assert
-        result.Data.Items.Should().BeEmpty();
-        result.Data.TotalCount.Should().Be(0);
+        result.Value.Items.Should().BeEmpty();
+        result.Value.TotalCount.Should().Be(0);
     }
 
     [Fact]
@@ -175,15 +220,13 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var student = CreateStudent("John", "Doe");
         var enrollment = CreateEnrollment(lesson.Id, student);
 
-        SetupRepositories(
-            new List<Assignment> { assignment },
-            new List<Enrollment> { enrollment });
+        SetupRepositories(new List<Assignment> { assignment }, new List<Enrollment> { enrollment });
 
         // Act
         var result = await _handler.Handle(CreateQuery(), CancellationToken.None);
 
         // Assert
-        var item = result.Data.Items.Should().ContainSingle().Subject;
+        var item = result.Value.Items.Should().ContainSingle().Subject;
         item.Status.Should().Be("not_submitted");
         item.SubmissionId.Should().Be(0);
         item.Score.Should().BeNull();
@@ -206,13 +249,14 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         SetupRepositories(
             new List<Assignment> { assignment },
             new List<Enrollment> { enrollment },
-            new List<AssignmentSubmission> { submission });
+            new List<AssignmentSubmission> { submission }
+        );
 
         // Act
         var result = await _handler.Handle(CreateQuery(), CancellationToken.None);
 
         // Assert
-        var item = result.Data.Items.Should().ContainSingle().Subject;
+        var item = result.Value.Items.Should().ContainSingle().Subject;
         item.Status.Should().Be("pending");
         item.SubmissionId.Should().Be(submission.Id);
         item.IsBeingGraded.Should().BeFalse();
@@ -231,13 +275,14 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         SetupRepositories(
             new List<Assignment> { assignment },
             new List<Enrollment> { enrollment },
-            new List<AssignmentSubmission> { submission });
+            new List<AssignmentSubmission> { submission }
+        );
 
         // Act
         var result = await _handler.Handle(CreateQuery(), CancellationToken.None);
 
         // Assert
-        var item = result.Data.Items.Should().ContainSingle().Subject;
+        var item = result.Value.Items.Should().ContainSingle().Subject;
         item.Status.Should().Be("graded");
         item.Score.Should().Be(85);
     }
@@ -252,25 +297,34 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var enrollment = CreateEnrollment(lesson.Id, student);
 
         var graderId = Guid.NewGuid();
-        var grader = new User { Id = graderId, FirstName = "Jane", LastName = "Grader" };
+        var grader = new User
+        {
+            Id = graderId,
+            FirstName = "Jane",
+            LastName = "Grader",
+        };
 
         var submission = CreateSubmission(
-            100, assignment.Id, student.Id,
+            100,
+            assignment.Id,
+            student.Id,
             isBeingGraded: true,
             gradingStartedAt: DateTimeOffset.UtcNow.AddMinutes(-5),
-            gradingByUserId: graderId);
+            gradingByUserId: graderId
+        );
 
         SetupRepositories(
             new List<Assignment> { assignment },
             new List<Enrollment> { enrollment },
             new List<AssignmentSubmission> { submission },
-            new List<User> { grader });
+            new List<User> { grader }
+        );
 
         // Act
         var result = await _handler.Handle(CreateQuery(), CancellationToken.None);
 
         // Assert
-        var item = result.Data.Items.Should().ContainSingle().Subject;
+        var item = result.Value.Items.Should().ContainSingle().Subject;
         item.Status.Should().Be("grading");
         item.IsBeingGraded.Should().BeTrue();
         item.GradingByUserName.Should().Be("Jane Grader");
@@ -286,32 +340,42 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var enrollment = CreateEnrollment(lesson.Id, student);
 
         var graderId = Guid.NewGuid();
-        var grader = new User { Id = graderId, FirstName = "Jane", LastName = "Grader" };
+        var grader = new User
+        {
+            Id = graderId,
+            FirstName = "Jane",
+            LastName = "Grader",
+        };
 
         // Grading started 31 minutes ago -> lock expired (GradingLockExpiry is 30 min)
         var submission = CreateSubmission(
-            100, assignment.Id, student.Id,
+            100,
+            assignment.Id,
+            student.Id,
             score: null,
             isBeingGraded: true,
             gradingStartedAt: DateTimeOffset.UtcNow.AddMinutes(-31),
-            gradingByUserId: graderId);
+            gradingByUserId: graderId
+        );
 
         SetupRepositories(
             new List<Assignment> { assignment },
             new List<Enrollment> { enrollment },
             new List<AssignmentSubmission> { submission },
-            new List<User> { grader });
+            new List<User> { grader }
+        );
 
         // Act
         var result = await _handler.Handle(CreateQuery(), CancellationToken.None);
 
         // Assert
-        var item = result.Data.Items.Should().ContainSingle().Subject;
+        var item = result.Value.Items.Should().ContainSingle().Subject;
         // Lock expired and no score recorded yet -> falls back to "pending", not "grading"
         item.Status.Should().Be("pending");
         item.IsBeingGraded.Should().BeFalse();
         item.GradingByUserName.Should().BeNull();
     }
+
     [Fact]
     public async Task Handle_WhenSearchProvided_FiltersItemsByStudentNameCaseInsensitively()
     {
@@ -325,7 +389,7 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var enrollments = new List<Enrollment>
         {
             CreateEnrollment(lesson.Id, alice),
-            CreateEnrollment(lesson.Id, bob)
+            CreateEnrollment(lesson.Id, bob),
         };
 
         SetupRepositories(new List<Assignment> { assignment }, enrollments);
@@ -334,7 +398,7 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var result = await _handler.Handle(CreateQuery(search: "alice"), CancellationToken.None);
 
         // Assert
-        var item = result.Data.Items.Should().ContainSingle().Subject;
+        var item = result.Value.Items.Should().ContainSingle().Subject;
         item.StudentName.Should().Be("Alice Anderson");
     }
 
@@ -351,12 +415,12 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var enrollments = new List<Enrollment>
         {
             CreateEnrollment(lesson.Id, gradedStudent),
-            CreateEnrollment(lesson.Id, notSubmittedStudent)
+            CreateEnrollment(lesson.Id, notSubmittedStudent),
         };
 
         var submissions = new List<AssignmentSubmission>
         {
-            CreateSubmission(100, assignment.Id, gradedStudent.Id, score: 90)
+            CreateSubmission(100, assignment.Id, gradedStudent.Id, score: 90),
         };
 
         SetupRepositories(new List<Assignment> { assignment }, enrollments, submissions);
@@ -365,7 +429,7 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var result = await _handler.Handle(CreateQuery(status: "graded"), CancellationToken.None);
 
         // Assert
-        var item = result.Data.Items.Should().ContainSingle().Subject;
+        var item = result.Value.Items.Should().ContainSingle().Subject;
         item.StudentName.Should().Be("Graded Student");
         item.Status.Should().Be("graded");
     }
@@ -383,12 +447,12 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var enrollments = new List<Enrollment>
         {
             CreateEnrollment(lesson.Id, gradedStudent),
-            CreateEnrollment(lesson.Id, notSubmittedStudent)
+            CreateEnrollment(lesson.Id, notSubmittedStudent),
         };
 
         var submissions = new List<AssignmentSubmission>
         {
-            CreateSubmission(100, assignment.Id, gradedStudent.Id, score: 90)
+            CreateSubmission(100, assignment.Id, gradedStudent.Id, score: 90),
         };
 
         SetupRepositories(new List<Assignment> { assignment }, enrollments, submissions);
@@ -397,7 +461,7 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var result = await _handler.Handle(CreateQuery(status: "all"), CancellationToken.None);
 
         // Assert
-        result.Data.Items.Should().HaveCount(2);
+        result.Value.Items.Should().HaveCount(2);
     }
 
     [Fact]
@@ -407,24 +471,26 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var lesson = CreateLesson(1);
         var assignment = CreateAssignment(10, lesson.Id, lesson);
 
-        var students = Enumerable.Range(1, 5)
+        var students = Enumerable
+            .Range(1, 5)
             .Select(i => CreateStudent($"Student{i}", "Test"))
             .ToList();
 
-        var enrollments = students
-            .Select(s => CreateEnrollment(lesson.Id, s))
-            .ToList();
+        var enrollments = students.Select(s => CreateEnrollment(lesson.Id, s)).ToList();
 
         SetupRepositories(new List<Assignment> { assignment }, enrollments);
 
         // Act
-        var result = await _handler.Handle(CreateQuery(page: 2, pageSize: 2), CancellationToken.None);
+        var result = await _handler.Handle(
+            CreateQuery(page: 2, pageSize: 2),
+            CancellationToken.None
+        );
 
         // Assert
-        result.Data.TotalCount.Should().Be(5);
-        result.Data.Page.Should().Be(2);
-        result.Data.PageSize.Should().Be(2);
-        result.Data.Items.Should().HaveCount(2);
+        result.Value.TotalCount.Should().Be(5);
+        result.Value.Page.Should().Be(2);
+        result.Value.PageSize.Should().Be(2);
+        result.Value.Items.Should().HaveCount(2);
     }
 
     [Fact]
@@ -442,7 +508,7 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var result = await _handler.Handle(CreateQuery(pageSize: 500), CancellationToken.None);
 
         // Assert
-        result.Data.PageSize.Should().Be(100);
+        result.Value.PageSize.Should().Be(100);
     }
 
     [Fact]
@@ -460,6 +526,6 @@ public class GetAssignmentSubmissionsListQueryHandlerTests
         var result = await _handler.Handle(CreateQuery(page: 0), CancellationToken.None);
 
         // Assert
-        result.Data.Page.Should().Be(1);
+        result.Value.Page.Should().Be(1);
     }
 }

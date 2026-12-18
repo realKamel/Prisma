@@ -1,49 +1,124 @@
-using MediatR;
-using Prisma.Application.Abstractions.Services;
+using System.Security.Claims;
+using Ardalis.Result;
+using Prisma.Application.Abstractions.Authorization;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.DTOs.Auth;
-using Prisma.Application.Common.Responses.Generic;
-using Prisma.Domain.Exceptions;
+using Prisma.Domain.Entities.UserAggregate;
+using Prisma.Domain.Enums;
 
 namespace Prisma.Application.Features.Authentication.Commands.Login;
 
-public class LoginCommandHandler(
+public sealed class LoginCommandHandler(
     IIdentityService identityService,
-    IJwtTokenService jwtTokenService)
-    : IRequestHandler<LoginCommand, Result<LoginResponse>>
+    IJwtTokenService jwtTokenService,
+    ITokenService tokenService
+) : ICommandHandler<LoginCommand, Result<LoginResponse>>
 {
-    public async Task<Result<LoginResponse>> Handle(LoginCommand request, CancellationToken cancellationToken)
+    public async Task<Result<LoginResponse>> Handle(
+        LoginCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        var user = await identityService.FindByEmailOrPhoneAsync(request.Email, request.Phone, cancellationToken);
+        var user = await identityService.FindByEmailOrPhoneAsync(
+            request.Email,
+            request.Phone,
+            cancellationToken
+        );
 
         if (user is null || !await identityService.CheckPasswordAsync(user, request.Password))
-            throw new BadRequestException("Invalid credentials");
+        {
+            return Result.Unauthorized();
+        }
 
-        var roles = (await identityService.GetRolesAsync(user)).ToList();
+        if (user is Teacher teacher)
+        {
+            var suspensionError = CheckTeacherSuspension(teacher);
+            if (suspensionError is not null)
+            {
+                return suspensionError;
+            }
+        }
 
-        var permissions = await identityService.GetClaimsAsync(user);
-        var permissionList = permissions.Select(permission => permission.Value).ToArray();
-        var accessToken = jwtTokenService
-            .GenerateAccessToken(user.Id, user.Email, roles, permissions);
+        if (user is Assistant assistant)
+        {
+            var teacherOfAssistant = await identityService.FindByIdAsync(
+                assistant.TeacherId.Value,
+                cancellationToken
+            );
+            if (teacherOfAssistant is Teacher parentTeacher)
+            {
+                var suspensionError = CheckTeacherSuspension(parentTeacher);
+                if (suspensionError is not null)
+                {
+                    return suspensionError;
+                }
+            }
+        }
+
+        var roles = user.Roles.Select(x => x.Role.Name).ToList();
+
+        var permissions = user
+            .Claims.Where(c => c is not null)
+            .Select(c => new Claim(c.ClaimType, c.ClaimValue))
+            .ToList();
+
+        var permissionList = permissions.Select(c => c.Value).ToArray();
+
+        string accessToken;
+        if (user is Teacher or Assistant)
+        {
+            var workspaceId = user is Teacher ? user.Id : (user as Assistant)?.TeacherId;
+
+            accessToken = jwtTokenService.GenerateAccessToken(
+                user.Id,
+                user.Email,
+                roles,
+                permissions,
+                workspaceId
+            );
+        }
+        else
+        {
+            accessToken = jwtTokenService.GenerateAccessToken(
+                user.Id,
+                user.Email,
+                roles,
+                permissions
+            );
+        }
 
         var refreshToken = jwtTokenService.GenerateRefreshToken();
 
-        user.RefreshToken = refreshToken;
+        user.MarkAsOnline();
 
-        user.RefreshTokenExpiry = DateTimeOffset.UtcNow.AddDays(7);
-
-        user.IsOnline = true;
-
-        await identityService.UpdateAsync(user);
+        await tokenService.SaveRefreshTokenAsync(user.Id, refreshToken);
 
         return new LoginResponse(
             accessToken,
             refreshToken,
-            new LoginCredentials(user.Id,
+            new LoginCredentials(
+                user.Id,
                 user.Email,
                 user.FirstName,
                 user.SecondName,
-                roles.Count == 0 ? null : roles[0],
-                permissionList)
+                Role: roles.FirstOrDefault(),
+                permissionList
+            )
         );
+    }
+
+    private static Result? CheckTeacherSuspension(Teacher teacher)
+    {
+        if (teacher.Status != TeacherStatus.Suspended)
+        {
+            return null;
+        }
+
+        var message = string.IsNullOrEmpty(teacher.SuspensionReason)
+            ? "تم إيقاف حسابك، برجاء التواصل مع الدعم الفني"
+            : $"تم إيقاف حسابك: {teacher.SuspensionReason}";
+
+        return Result.Unauthorized(message);
     }
 }

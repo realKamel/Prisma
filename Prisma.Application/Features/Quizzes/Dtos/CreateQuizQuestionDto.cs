@@ -1,26 +1,24 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using Prisma.Domain.Enums;
+﻿using Prisma.Domain.Enums;
 
 namespace Prisma.Application.Features.Quizzes.Dtos;
 
-public class CreateQuizQuestionDto
+public sealed record CreateQuizQuestionDto
 {
-    public string Text { get; set; } = string.Empty;
-    public QuestionType Type { get; set; }
-    public decimal Degree { get; set; }
-    public List<CreateQuizChoiceDto>? Choices { get; set; } 
-    public string? ModelAnswer { get; set; }        
-}
-public class CreateQuizChoiceDto
-{
-    public string Text { get; set; } = string.Empty;
-    public bool IsCorrect { get; set; }
+    public string Text { get; init; } = string.Empty;
+    public QuestionType Type { get; init; }
+    public decimal Degree { get; init; }
+    public List<CreateQuizChoiceDto>? Choices { get; init; }
+    public string? ModelAnswer { get; init; }
 }
 
-public class CreateQuizResultDto
+public sealed record CreateQuizChoiceDto
 {
-    public int QuizId { get; set; }
-    public decimal TotalDegree { get; set; }
+    public string Text { get; init; } = string.Empty;
+    public bool IsCorrect { get; init; }
+}
+
+public sealed record CreateQuizResultDto
+{
+    public int QuizId { get; init; }
+    public decimal TotalDegree { get; init; }
 }

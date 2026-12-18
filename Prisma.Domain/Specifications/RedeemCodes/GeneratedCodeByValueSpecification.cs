@@ -1,5 +1,5 @@
 using Ardalis.Specification;
-using Prisma.Domain.Entities.PaymentAggregate;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 
 namespace Prisma.Domain.Specifications.RedeemCodes;
 
@@ -12,7 +12,8 @@ public class GeneratedCodeByValueSpecification : Specification<GeneratedCode>
 
         // Match either exact or normalized form
         Query.Where(c =>
-            c.Code.ToUpper() == code.ToUpperInvariant() ||
-            c.Code.ToUpper().Replace("-", "") == normalized);
+            c.Code.ToUpper() == code.ToUpperInvariant()
+            || c.Code.ToUpper().Replace("-", "") == normalized
+        );
     }
 }

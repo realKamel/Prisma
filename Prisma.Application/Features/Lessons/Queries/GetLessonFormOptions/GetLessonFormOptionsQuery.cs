@@ -1,10 +1,14 @@
-﻿using MediatR;
-using Prisma.Application.Common.Responses.Generic;
+using Ardalis.Result;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Features.Lessons.Queries.GetLessonEditorDetails;
 
-public record GetLessonFormOptionsQuery : IRequest<Result<LessonFormOptionsResponseDto>>;
+namespace Prisma.Application.Features.Lessons.Queries.GetLessonFormOptions;
 
-public record LessonFormOptionsResponseDto(
-    List<LessonDto> PrerequisitesOptions,
-    List<AcademicYearResponseDto> AllAcademicYearsOptions
+public sealed record GetLessonFormOptionsQuery : IQuery<Result<LessonFormOptionsResponseDto>>;
+
+public sealed record LessonFormOptionsResponseDto(ICollection<LessonDto> PrerequisitesOptions);
+
+public sealed record LessonFormOptionsResponseDtoV2(
+    ICollection<LessonDto> PrerequisitesOptions,
+    ICollection<AcademicYearResponseDto> AllAcademicYearsOptions
 );

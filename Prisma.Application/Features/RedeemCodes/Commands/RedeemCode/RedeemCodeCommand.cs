@@ -1,15 +1,10 @@
+using Ardalis.Result;
 using MediatR;
-using Prisma.Application.Common.Responses.Generic;
+using Prisma.Application.Abstractions.Messaging;
 
 namespace Prisma.Application.Features.RedeemCodes.Commands.RedeemCode;
 
-public record RedeemCodeCommand(
-    string Code,
-    int LessonId
-) : IRequest<Result<RedeemCodeResponse>>;
+public sealed record RedeemCodeCommand(string Code, Guid LessonId)
+    : ICommand<Result<RedeemCodeResponse>>;
 
-public class RedeemCodeResponse
-{
-    public int EnrollmentId { get; set; }
-    public DateTimeOffset? ExpiresAt { get; set; }
-}
+public sealed record RedeemCodeResponse(int EnrollmentId, DateTimeOffset? ExpiresAt);

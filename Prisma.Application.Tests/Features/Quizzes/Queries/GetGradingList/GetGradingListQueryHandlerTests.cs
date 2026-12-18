@@ -1,7 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Features.Quizzes.Queries.GetGradingList;
 using Prisma.Domain.Entities.QuizAggregate;
 using Prisma.Domain.Entities.UserAggregate;
@@ -14,26 +12,53 @@ namespace Prisma.Application.Tests.Features.Quizzes.Queries.GetGradingList;
 public class GetGradingListQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly IRepository<QuizAttempt, int> _attemptRepository = Substitute.For<IRepository<QuizAttempt, int>>();
+
+    private readonly IRepository<QuizAttempt, int> _attemptRepository = Substitute.For<
+        IRepository<QuizAttempt, int>
+    >();
+
+    private readonly ICurrentUserService _currentUserService =
+        Substitute.For<ICurrentUserService>();
+
     private readonly GetGradingListQueryHandler _handler;
 
-    private static readonly GetGradingListQuery ValidQuery =
-        new(QuizScope.ComprehensiveExam, Search: null, Status: null, QuizId: null);
+    private static readonly GetGradingListQuery ValidQuery = new(
+        QuizScope.ComprehensiveExam,
+        Search: null,
+        Status: null,
+        QuizId: null
+    );
 
     public GetGradingListQueryHandlerTests()
     {
         _unitOfWork.GetOrCreateRepository<QuizAttempt, int>().Returns(_attemptRepository);
-        _handler = new GetGradingListQueryHandler(_unitOfWork);
+        _handler = new GetGradingListQueryHandler(_unitOfWork, _currentUserService);
     }
 
     #region Helpers
 
     private static Student CreateStudent(
-        string firstName = "Sara", string? secondName = null, string? thirdName = null, string lastName = "Ali") =>
-        new() { Id = Guid.NewGuid(), FirstName = firstName, SecondName = secondName, ThirdName = thirdName, LastName = lastName };
+        string firstName = "Sara",
+        string? secondName = null,
+        string? thirdName = null,
+        string lastName = "Ali"
+    ) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            FirstName = firstName,
+            SecondName = secondName,
+            ThirdName = thirdName,
+            LastName = lastName,
+        };
 
     private static Quiz CreateQuiz(int id = 1, string title = "Quiz", decimal totalDegree = 100m) =>
-        new() { Id = id, Title = title, TotalDegree = totalDegree };
+        new()
+        {
+            Id = id,
+            Title = title,
+            TotalDegree = totalDegree,
+        };
 
     private static QuizAttempt CreateAttempt(
         int id = 1,
@@ -44,7 +69,8 @@ public class GetGradingListQueryHandlerTests
         decimal penaltyScore = 0m,
         int tabSwitchCount = 0,
         int copyPasteCount = 0,
-        List<AttemptAnswer>? answers = null)
+        List<AttemptAnswer>? answers = null
+    )
     {
         var s = student ?? CreateStudent();
         var q = quiz ?? CreateQuiz();
@@ -61,7 +87,7 @@ public class GetGradingListQueryHandlerTests
             TabSwitchCount = tabSwitchCount,
             CopyPasteAttemptCount = copyPasteCount,
             StartedAt = DateTimeOffset.UtcNow.AddHours(-1),
-            Answers = answers ?? new List<AttemptAnswer>()
+            Answers = answers ?? new List<AttemptAnswer>(),
         };
     }
 
@@ -87,14 +113,16 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Single(result.Data!.Items);
+        Assert.Single(result.Value!.Items);
     }
 
     [Fact]
     public async Task Handle_WhenSearchMatchesStudentSecondName_ReturnsMatchingAttempt()
     {
         // Arrange - confirms the search now covers SecondName/ThirdName, matching the display name
-        var attempt = CreateAttempt(student: CreateStudent(firstName: "Sara", secondName: "Mohamed"));
+        var attempt = CreateAttempt(
+            student: CreateStudent(firstName: "Sara", secondName: "Mohamed")
+        );
         SetupAttempts(attempt);
 
         var query = ValidQuery with { Search = "Mohamed" };
@@ -103,7 +131,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Single(result.Data!.Items);
+        Assert.Single(result.Value!.Items);
     }
 
     [Fact]
@@ -119,7 +147,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Single(result.Data!.Items);
+        Assert.Single(result.Value!.Items);
     }
 
     [Fact]
@@ -134,8 +162,8 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Empty(result.Data!.Items);
-        Assert.Equal(0, result.Data.TotalCount);
+        Assert.Empty(result.Value!.Items);
+        Assert.Equal(0, result.Value.TotalCount);
     }
 
     #endregion
@@ -148,7 +176,8 @@ public class GetGradingListQueryHandlerTests
         // Arrange
         SetupAttempts(
             CreateAttempt(id: 1, status: QuizAttemptStatus.Submitted),
-            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m));
+            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m)
+        );
 
         var query = ValidQuery with { Status = "submitted" };
 
@@ -156,7 +185,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        var item = Assert.Single(result.Data!.Items);
+        var item = Assert.Single(result.Value!.Items);
         Assert.Equal("submitted", item.Status);
     }
 
@@ -166,7 +195,8 @@ public class GetGradingListQueryHandlerTests
         // Arrange
         SetupAttempts(
             CreateAttempt(id: 1, status: QuizAttemptStatus.Submitted),
-            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m));
+            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m)
+        );
 
         var query = ValidQuery with { Status = "graded" };
 
@@ -174,7 +204,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        var item = Assert.Single(result.Data!.Items);
+        var item = Assert.Single(result.Value!.Items);
         Assert.Equal("graded", item.Status);
     }
 
@@ -184,7 +214,8 @@ public class GetGradingListQueryHandlerTests
         // Arrange
         SetupAttempts(
             CreateAttempt(id: 1, status: QuizAttemptStatus.Submitted),
-            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m));
+            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m)
+        );
 
         var query = ValidQuery with { Status = "all" };
 
@@ -192,7 +223,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, result.Data!.Items.Count);
+        Assert.Equal(2, result.Value!.Items.Count);
     }
 
     [Fact]
@@ -201,13 +232,14 @@ public class GetGradingListQueryHandlerTests
         // Arrange
         SetupAttempts(
             CreateAttempt(id: 1, status: QuizAttemptStatus.Submitted),
-            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m));
+            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m)
+        );
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, result.Data!.Items.Count);
+        Assert.Equal(2, result.Value!.Items.Count);
     }
 
     [Fact]
@@ -216,7 +248,8 @@ public class GetGradingListQueryHandlerTests
         // Arrange - the switch's `_ => filtered` branch means an unknown status is a silent no-op
         SetupAttempts(
             CreateAttempt(id: 1, status: QuizAttemptStatus.Submitted),
-            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m));
+            CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m)
+        );
 
         var query = ValidQuery with { Status = "some_typo" };
 
@@ -224,7 +257,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, result.Data!.Items.Count);
+        Assert.Equal(2, result.Value!.Items.Count);
     }
 
     #endregion
@@ -235,30 +268,39 @@ public class GetGradingListQueryHandlerTests
     public async Task Handle_MapsStudentNameFromAllFourNameParts()
     {
         // Arrange
-        var student = CreateStudent(firstName: "Sara", secondName: "Mohamed", thirdName: "Ahmed", lastName: "Ali");
+        var student = CreateStudent(
+            firstName: "Sara",
+            secondName: "Mohamed",
+            thirdName: "Ahmed",
+            lastName: "Ali"
+        );
         SetupAttempts(CreateAttempt(student: student));
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.Equal("Sara Mohamed Ahmed Ali", Assert.Single(result.Data!.Items).StudentName);
+        Assert.Equal("Sara Mohamed Ahmed Ali", Assert.Single(result.Value!.Items).StudentName);
     }
 
     [Fact]
     public async Task Handle_WhenMiddleNamesAreNull_JoinsOnlyNonEmptyNameParts()
     {
         // Arrange
-        var student = CreateStudent(firstName: "Sara", secondName: null, thirdName: null, lastName: "Ali");
+        var student = CreateStudent(
+            firstName: "Sara",
+            secondName: null,
+            thirdName: null,
+            lastName: "Ali"
+        );
         SetupAttempts(CreateAttempt(student: student));
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert - string.Join with Where(NotNullOrWhiteSpace) skips null parts entirely, no double spaces
-        Assert.Equal("Sara Ali", Assert.Single(result.Data!.Items).StudentName);
+        Assert.Equal("Sara Ali", Assert.Single(result.Value!.Items).StudentName);
     }
-
 
     [Fact]
     public async Task Handle_WhenAttemptIsSubmitted_ScoreIsNull()
@@ -270,21 +312,26 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert - Degree may be internally computed but shouldn't surface until Graded
-        Assert.Null(Assert.Single(result.Data!.Items).Score);
+        Assert.Null(Assert.Single(result.Value!.Items).Score);
     }
 
     [Fact]
     public async Task Handle_WhenOnlySecondNameIsNull_SkipsItWithoutLeavingGap()
     {
         // Arrange
-        var student = CreateStudent(firstName: "Sara", secondName: null, thirdName: "Ahmed", lastName: "Ali");
+        var student = CreateStudent(
+            firstName: "Sara",
+            secondName: null,
+            thirdName: "Ahmed",
+            lastName: "Ali"
+        );
         SetupAttempts(CreateAttempt(student: student));
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.Equal("Sara Ahmed Ali", Assert.Single(result.Data!.Items).StudentName);
+        Assert.Equal("Sara Ahmed Ali", Assert.Single(result.Value!.Items).StudentName);
     }
 
     [Fact]
@@ -297,7 +344,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.Equal(75m, Assert.Single(result.Data!.Items).Score);
+        Assert.Equal(75m, Assert.Single(result.Value!.Items).Score);
     }
 
     [Fact]
@@ -310,7 +357,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        var item = Assert.Single(result.Data!.Items);
+        var item = Assert.Single(result.Value!.Items);
         Assert.Equal(5m, item.PenaltyScore);
         Assert.Equal(60m, item.TotalDegree);
     }
@@ -319,19 +366,21 @@ public class GetGradingListQueryHandlerTests
     public async Task Handle_ComputesPendingWrittenCountFromUngradedAnswers()
     {
         // Arrange
-        var attempt = CreateAttempt(answers:
-        [
-            new AttemptAnswer { QuestionId = 1, Score = 5m },
-            new AttemptAnswer { QuestionId = 2, Score = null },
-            new AttemptAnswer { QuestionId = 3, Score = null }
-        ]);
+        var attempt = CreateAttempt(
+            answers:
+            [
+                new AttemptAnswer { QuestionId = 1, Score = 5m },
+                new AttemptAnswer { QuestionId = 2, Score = null },
+                new AttemptAnswer { QuestionId = 3, Score = null },
+            ]
+        );
         SetupAttempts(attempt);
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, Assert.Single(result.Data!.Items).PendingWrittenCount);
+        Assert.Equal(2, Assert.Single(result.Value!.Items).PendingWrittenCount);
     }
 
     #endregion
@@ -345,14 +394,15 @@ public class GetGradingListQueryHandlerTests
         var attempt = CreateAttempt(
             status: QuizAttemptStatus.Submitted,
             tabSwitchCount: 2,
-            answers: [new AttemptAnswer { QuestionId = 1, Score = 5m }]); // fully graded
+            answers: [new AttemptAnswer { QuestionId = 1, Score = 5m }]
+        ); // fully graded
         SetupAttempts(attempt);
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.True(Assert.Single(result.Data!.Items).HeldForSecurityReview);
+        Assert.True(Assert.Single(result.Value!.Items).HeldForSecurityReview);
     }
 
     [Fact]
@@ -362,14 +412,15 @@ public class GetGradingListQueryHandlerTests
         var attempt = CreateAttempt(
             status: QuizAttemptStatus.Submitted,
             copyPasteCount: 1,
-            answers: [new AttemptAnswer { QuestionId = 1, Score = null }]);
+            answers: [new AttemptAnswer { QuestionId = 1, Score = null }]
+        );
         SetupAttempts(attempt);
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.False(Assert.Single(result.Data!.Items).HeldForSecurityReview);
+        Assert.False(Assert.Single(result.Value!.Items).HeldForSecurityReview);
     }
 
     [Fact]
@@ -381,28 +432,33 @@ public class GetGradingListQueryHandlerTests
             status: QuizAttemptStatus.Submitted,
             tabSwitchCount: 0,
             copyPasteCount: 0,
-            answers: [new AttemptAnswer { QuestionId = 1, Score = 5m }]);
+            answers: [new AttemptAnswer { QuestionId = 1, Score = 5m }]
+        );
         SetupAttempts(attempt);
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.False(Assert.Single(result.Data!.Items).HeldForSecurityReview);
+        Assert.False(Assert.Single(result.Value!.Items).HeldForSecurityReview);
     }
 
     [Fact]
     public async Task Handle_WhenAttemptIsGraded_HeldForSecurityReviewIsFalseRegardlessOfSecurityEvents()
     {
         // Arrange - HeldForSecurityReview only applies to Submitted attempts, not Graded ones
-        var attempt = CreateAttempt(status: QuizAttemptStatus.Graded, degree: 90m, tabSwitchCount: 5);
+        var attempt = CreateAttempt(
+            status: QuizAttemptStatus.Graded,
+            degree: 90m,
+            tabSwitchCount: 5
+        );
         SetupAttempts(attempt);
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.False(Assert.Single(result.Data!.Items).HeldForSecurityReview);
+        Assert.False(Assert.Single(result.Value!.Items).HeldForSecurityReview);
     }
 
     #endregion
@@ -422,9 +478,9 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Equal(10, result.Data!.Items.Count);
-        Assert.Equal(11, result.Data.Items.First().AttemptId);
-        Assert.Equal(25, result.Data.TotalCount);
+        Assert.Equal(10, result.Value!.Items.Count);
+        Assert.Equal(11, result.Value.Items.First().AttemptId);
+        Assert.Equal(25, result.Value.TotalCount);
     }
 
     [Fact]
@@ -434,7 +490,8 @@ public class GetGradingListQueryHandlerTests
         SetupAttempts(
             CreateAttempt(id: 1, status: QuizAttemptStatus.Submitted),
             CreateAttempt(id: 2, status: QuizAttemptStatus.Graded, degree: 80m),
-            CreateAttempt(id: 3, status: QuizAttemptStatus.Submitted));
+            CreateAttempt(id: 3, status: QuizAttemptStatus.Submitted)
+        );
 
         var query = ValidQuery with { Status = "submitted", PageSize = 1 };
 
@@ -442,8 +499,8 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Single(result.Data!.Items); // paged down to 1
-        Assert.Equal(2, result.Data.TotalCount); // but total reflects both submitted attempts
+        Assert.Single(result.Value!.Items); // paged down to 1
+        Assert.Equal(2, result.Value.TotalCount); // but total reflects both submitted attempts
     }
 
     [Fact]
@@ -457,7 +514,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Equal(100, result.Data!.PageSize);
+        Assert.Equal(100, result.Value!.PageSize);
     }
 
     [Fact]
@@ -471,7 +528,7 @@ public class GetGradingListQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
-        Assert.Equal(1, result.Data!.Page);
+        Assert.Equal(1, result.Value!.Page);
     }
 
     #endregion

@@ -1,30 +1,29 @@
 ﻿namespace Prisma.Application.Features.Quizzes.Dtos;
 
-public class TeacherQuizListItemDto
+public sealed class TeacherQuizListItemDto
 {
-    public int QuizId { get; set; }
-    public string Title { get; set; } = string.Empty;
-    public string? Description { get; set; }
-    public int DurationMinutes { get; set; }
-    public int QuestionsCount { get; set; }
-    public decimal TotalDegree { get; set; }
-    public DateTimeOffset? AvailableFrom { get; set; }
-    public DateTimeOffset? DueDate { get; set; }
+    public int QuizId { get; init; }
+    public string Title { get; init; } = string.Empty;
+    public string? Description { get; init; }
+    public double DurationMinutes { get; init; }
+    public int QuestionsCount { get; init; }
+    public decimal TotalDegree { get; init; }
+    public DateTimeOffset? AvailableFrom { get; init; }
+    public DateTimeOffset? DueDate { get; init; }
 
     // Attempts summary
-    public int SubmittedCount { get; set; }      // Submitted + Graded (total who attempted)
-    public int PendingGradingCount { get; set; } // Status == Submitted (needs manual grading)
-    public double? AverageScore { get; set; }    // null if no Graded attempts yet
+    public int SubmittedCount { get; init; } // Submitted + Graded (total who attempted)
+    public int PendingGradingCount { get; init; } // Status == Submitted (needs manual grading)
+    public double? AverageScore { get; init; } // null if no Graded attempts yet
 
     // Computed status
-    public string Status { get; set; } = string.Empty; // "active" | "pending_grading" | "completed"
+    public string Status { get; init; } = string.Empty; // "active" | "pending_grading" | "completed"
 }
 
-
-public class TeacherQuizzesListResponseDto
+public sealed record TeacherQuizzesListResponseDto
 {
-    public List<TeacherQuizListItemDto> Items { get; set; } = new();
-    public int TotalCount { get; set; }
-    public int Page { get; set; }
-    public int PageSize { get; set; }
+    public IList<TeacherQuizListItemDto> Items { get; init; } = [];
+    public int TotalCount { get; init; }
+    public int Page { get; init; }
+    public int PageSize { get; init; }
 }

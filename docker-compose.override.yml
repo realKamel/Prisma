@@ -1,48 +1,102 @@
 services:
-  prisma.api:
+  wasla.api:
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ASPNETCORE_HTTP_PORTS=8080
-      - ASPNETCORE_HTTPS_PORTS=8081
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ASPNETCORE_HTTPS_PORTS: "8081"
+      Mux__TokenId: ${MUX_TOKEN_ID}
+      Mux__TokenSecret: ${MUX_TOKEN_SECRET}
+      Mux__SigningKeyId: ${MUX_SIGNING_KEY_ID}
+      Mux__SigningPrivateKey: ${MUX_SIGNING_PRIVATE_KEY}
     ports:
       - "8080:8080"
       - "8081:8081"
-    depends_on:
-      - postgres
-      - redis
-#      - seq
     volumes:
       - ${APPDATA}/Microsoft/UserSecrets:/home/app/.microsoft/usersecrets:ro
       - ${APPDATA}/Microsoft/UserSecrets:/root/.microsoft/usersecrets:ro
       - ${APPDATA}/ASP.NET/Https:/home/app/.aspnet/https:ro
       - ${APPDATA}/ASP.NET/Https:/root/.aspnet/https:ro
-  redis:
-    image: redis:8
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-#  seq:
-#    image: datalust/seq:latest        
-#    environment:
-#      ACCEPT_EULA: Y
-#      SEQ_FIRSTRUN_ADMINPASSWORD: password
-#    ports:
-#      - "5341:5341"   # ingestion (API posts logs here)
-#      - "8088:80"     # Seq UI → http://localhost:8088
-#    volumes:
-#      - seq_data:/data
-  postgres:
-    image: postgres:16
+      - video-uploads:/uploads
+    depends_on:
+      object-storage:
+        condition: service_healthy
+      init-uploads:
+        condition: service_completed_successfully
+
+  object-storage:
+    image: minio/minio:latest
+    container_name: wasla-minio
+    command: server /data --console-address ":9001"
     environment:
-      POSTGRES_DB: prismadb
-      POSTGRES_USER: devuser 
-      POSTGRES_PASSWORD: devpassword
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: [ "CMD", "mc", "ready", "local" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  minio-init:
+    image: minio/minio:latest
+    depends_on:
+      object-storage:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://object-storage:9000 admin admin123;
+      mc mb --ignore-existing local/wasla-bucket;
+      mc anonymous set download local/wasla-bucket;
+      exit 0;
+      "
+
+  ffmpeg-worker5:
+    build:
+      context: ./ffmpeg-rust-worker/ffmpeg-worker
+      dockerfile: ../Dockerfile
+    container_name: wasla-ffmpeg-worker
+    depends_on:
+      object-storage:
+        condition: service_healthy
+    environment:
+      MINIO_ENDPOINT: ${S3_ENDPOINT}
+      MINIO_ACCESS_KEY: ${S3_ACCESS_KEY_ID}
+      MINIO_SECRET_KEY: ${S3_SECRET_ACCESS_KEY}
+      MINIO_BUCKET: ${S3_BUCKET_NAME}
+    restart: unless-stopped
+
+  db:
     ports:
       - "5432:5432"
+
+  cache:
+    ports:
+      - "6379:6379"
+
+  messaging:
+    ports:
+      - "6380:6379"
+  
+  connection-pooler:
+    ports:
+      - "6432:5432"
+
+  grafana:
+    ports:
+      - "3000:3000"
+  
+  init-uploads:
+    image: alpine:3.22
+    user: "0:0"
+    command: sh -c "mkdir -p /uploads && chown -R 1654:1654 /uploads"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - video-uploads:/uploads
+    restart: "no"
 volumes:
-  postgres_data:
-  redis_data:
-#  seq_data:
+  minio-data:
+  video-uploads:

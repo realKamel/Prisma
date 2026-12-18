@@ -1,64 +1,169 @@
-using MediatR;
-using Prisma.Application.Abstractions.Services;
+using Ardalis.Result;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
 using Prisma.Application.Common.Constants;
-using Prisma.Application.Common.Responses.Generic;
 using Prisma.Application.Features.Users.Dtos;
+using Prisma.Domain.Aggregates.ObjectLibraryAggregate;
+using Prisma.Domain.Aggregates.VideoLibraryAggregate;
+using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
-using Prisma.Domain.Exceptions;
+using Prisma.Domain.Interfaces;
 
 namespace Prisma.Application.Features.Users.Commands.CreateUser;
 
-public class CreateUserCommandHandler(IIdentityService identityService)
-    : IRequestHandler<CreateUserCommand, Result<UserEditDto>>
+internal sealed class CreateUserCommandHandler(IIdentityService identityService, IUnitOfWork uow)
+    : ICommandHandler<CreateUserCommand, Result<UserEditDto>>
 {
-    public async Task<Result<UserEditDto>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
+    public async Task<Result<UserEditDto>> Handle(
+        CreateUserCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        var existing = await identityService.FindByEmailOrPhoneAsync(request.Email, request.Mobile, cancellationToken);
+        var existing = await identityService.FindByEmailOrPhoneAsync(
+            request.Email,
+            request.Mobile,
+            cancellationToken
+        );
+
         if (existing is not null)
-            throw new ConflictException("A user with this email or phone already exists.");
-
-        User user = request.Role switch
         {
-            AppRoles.Student => new Student
-            {
-                Id = Guid.CreateVersion7(),
-                AcademicYearId = request.GradeId,
-                ParentPhoneNumber = request.ParentMobile,
-                TeacherId = request.TeacherId,
-                CreatedAt = DateTimeOffset.UtcNow,
-            },
-            AppRoles.Teacher => new Teacher { Id = Guid.CreateVersion7(), CreatedAt = DateTimeOffset.UtcNow },
-            // NOTE: unlike CreateAssistantCommand, this generic path doesn't set
-            // Policies claims — an admin can grant permissions afterward via the
-            // existing AssistantsController.UpdateAssistantPermissions endpoint.
-            AppRoles.Assistant => new Assistant { Id = Guid.CreateVersion7(), CreatedAt = DateTimeOffset.UtcNow },
-            AppRoles.Admin => new Domain.Entities.UserAggregate.Admin { Id = Guid.CreateVersion7(), CreatedAt = DateTimeOffset.UtcNow },
-            _ => throw new BadRequestException($"Unknown role '{request.Role}'."),
-        };
+            return Result.Conflict("A user with this email or phone already exists.");
+        }
 
-        user.FirstName   = request.FirstName;
-        user.SecondName  = request.SecondName;
-        user.ThirdName   = request.ThirdName;
-        user.LastName    = request.LastName;
-        user.PhoneNumber = request.Mobile;
-        user.Email       = request.Email;
-        user.UserName    = request.Email;
+        var role = AppRoles.Normalize(request.Role);
+
+        if (role is null)
+        {
+            return Result.Error($"Unknown role '{request.Role}'.");
+        }
+
+        var userResult = CreateUser(request, role);
+
+        if (!userResult.IsSuccess)
+        {
+            return userResult.Map();
+        }
+
+        var user = userResult.Value;
 
         var createResult = await identityService.CreateAsync(user, request.Password);
+
         if (!createResult.Succeeded)
-            throw new BadRequestException(string.Join("\n", createResult.Errors.Select(e => e.Description)));
+        {
+            return Result.Error(string.Join("\n", createResult.Errors.Select(e => e.Code)));
+        }
 
         var roleResult = await identityService.AddToRoleAsync(user, request.Role);
+
         if (!roleResult.Succeeded)
-            throw new BadRequestException(string.Join("\n", roleResult.Errors.Select(e => e.Description)));
+        {
+            return Result.Error(string.Join("\n", roleResult.Errors.Select(e => e.Description)));
+        }
 
+        if (role == AppRoles.Teacher)
+        {
+            var academicYearsTeachers = uow.GetOrCreateRepository<AcademicYear, int>();
+            var videoLibraryRepo = uow.GetOrCreateRepository<VideoLibrary, int>();
+            var academicYears = await academicYearsTeachers.ListAsync(cancellationToken);
+            var objectStorageRepo = uow.GetOrCreateRepository<ObjectStorage, Guid>();
+            foreach (var ay in academicYears)
+            {
+                ay.RegisterTeacher(user.Id);
+            }
+
+            var videoLibraryResult = VideoLibrary.Create(user.Id);
+
+            if (!videoLibraryResult.IsSuccess)
+            {
+                return videoLibraryResult.Map();
+            }
+
+            videoLibraryRepo.Add(videoLibraryResult);
+
+            var objectStorageResult = ObjectStorage.Create(
+                user.Id,
+                ObjectStorage.GenerateBucketName(user.Id)
+            );
+
+            if (!objectStorageResult.IsSuccess)
+            {
+                return videoLibraryResult.Map();
+            }
+
+            objectStorageRepo.Add(objectStorageResult);
+        }
+
+        await uow.SaveChangesAsync(cancellationToken);
         var dto = new UserEditDto(
-            user.Id, user.FirstName, user.SecondName, user.ThirdName, user.LastName,
-            user.PhoneNumber, user.Email, request.Role,
+            user.Id,
+            user.FirstName,
+            user.SecondName,
+            user.ThirdName,
+            user.LastName,
+            user.PhoneNumber,
+            user.Email,
+            request.Role,
             (user as Student)?.AcademicYearId,
-            (user as Student)?.TeacherId,
-            (user as Student)?.ParentPhoneNumber);
+            [],
+            (user as Student)?.ParentPhoneNumber
+        );
 
-        return Result<UserEditDto>.Success(dto, "User created successfully.");
+        return dto;
+    }
+
+    private static Result<User> CreateUser(CreateUserCommand request, string role)
+    {
+        User user;
+        switch (role)
+        {
+            case AppRoles.Student:
+                user = Student.Create(
+                    request.FirstName,
+                    request.SecondName,
+                    request.Email,
+                    request.Mobile,
+                    request.GradeId,
+                    request.ParentMobile,
+                    request.ThirdName,
+                    request.LastName
+                );
+                break;
+            case AppRoles.Teacher:
+                user = Teacher.Create(
+                    request.FirstName,
+                    request.SecondName,
+                    request.Email,
+                    request.Mobile,
+                    request.Subject,
+                    request.ThirdName,
+                    request.LastName
+                );
+                break;
+            case AppRoles.Assistant:
+                user = Assistant.Create(
+                    request.FirstName,
+                    request.SecondName,
+                    request.Email,
+                    request.Mobile,
+                    request.TeacherId,
+                    request.ThirdName,
+                    request.LastName
+                );
+                break;
+            case AppRoles.Admin:
+                user = User.Create(
+                    request.FirstName,
+                    request.SecondName,
+                    request.Email,
+                    request.Mobile,
+                    request.ThirdName,
+                    request.LastName
+                );
+                break;
+            default:
+                return Result.Error($"Unknown role '{request.Role}'.");
+        }
+
+        return user;
     }
 }

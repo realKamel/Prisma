@@ -1,225 +1,304 @@
-﻿using FluentAssertions;
-using Microsoft.AspNetCore.Identity;
+using Ardalis.Result;
+using FluentAssertions;
 using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.ObjectStorage;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
 using Prisma.Application.Features.Lessons.Commands.DeleteLessonCommand;
-using Prisma.Domain.Specifications.Lessons;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
-using Prisma.Domain.Exceptions;
 using Prisma.Domain.Interfaces;
-using Xunit;
+using Prisma.Domain.Specifications.Lessons;
+using static Prisma.Application.Features.Lessons.Commands.DeleteLessonCommand.DeleteLessonCommandHandler;
 
 namespace Prisma.Application.Tests.Features.Lessons.Commands;
 
 public class DeleteLessonCommandHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly ICurrentUserService _currentUserService = Substitute.For<ICurrentUserService>();
-    private readonly UserManager<User> _userManager;
-    private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<IRepository<Lesson, int>>();
+    private readonly ICurrentUserService _currentUserService =
+        Substitute.For<ICurrentUserService>();
+    private readonly IIdentityService _identityService = Substitute.For<IIdentityService>();
+    private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<
+        IRepository<Lesson, int>
+    >();
+    private readonly IRepository<Enrollment, int> _enrollmentRepo = Substitute.For<
+        IRepository<Enrollment, int>
+    >();
     private readonly IStorageService _storageService = Substitute.For<IStorageService>();
-    private readonly IVideoStorageService _videoStorageService = Substitute.For<IVideoStorageService>();
+    private readonly IVideoStorageService _videoStorageService =
+        Substitute.For<IVideoStorageService>();
     private readonly DeleteLessonCommandHandler _sut;
 
     public DeleteLessonCommandHandlerTests()
     {
-        var store = Substitute.For<IUserStore<User>>();
-        _userManager = Substitute.For<UserManager<User>>(store, null, null, null, null, null, null, null, null);
-
+        _storageService.DefaultBucketName.Returns("prisma");
         _unitOfWork.GetOrCreateRepository<Lesson, int>().Returns(_lessonRepo);
+        _unitOfWork.GetOrCreateRepository<Enrollment, int>().Returns(_enrollmentRepo);
         _sut = new DeleteLessonCommandHandler(
             _unitOfWork,
             _currentUserService,
-            _userManager,
+            _identityService,
             _storageService,
-            _videoStorageService);
+            _videoStorageService
+        );
+    }
+
+    // NOTE: assumes UserRole exposes a `Role` navigation property with a `Name` string,
+    // matching handler's `r.Role.Name` usage. Adjust the constructor below if the real
+    // UserRole/Role shape differs.
+    private static User CreateUserWithRole(Guid userId, string roleName)
+    {
+        return new User
+        {
+            Id = userId,
+            Roles = new List<UserRole> { new UserRole { Role = new Role { Name = roleName } } },
+        };
+    }
+
+    private static LessonDeletionInfo CreateLessonInfo(
+        int id = 1,
+        string? imageThumbnailUrl = null,
+        List<int>? enrollmentIds = null,
+        List<string?>? sectionAssetIds = null
+    )
+    {
+        return new LessonDeletionInfo(
+            id,
+            imageThumbnailUrl,
+            enrollmentIds ?? new List<int>(),
+            sectionAssetIds ?? new List<string?>()
+        );
     }
 
     [Fact]
-    public async Task Handle_WhenUserIdIsNull_ThrowsUnauthorizedException()
+    public async Task Handle_WhenUserIdIsNull_ReturnsUnauthorized()
     {
         _currentUserService.UserId.Returns((Guid?)null);
         var command = new DeleteLessonCommand(1);
 
-        Func<Task> act = async () => await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(command, CancellationToken.None);
 
-        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("User must be authenticated to delete a lesson.");
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Unauthorized);
+        await _identityService
+            .DidNotReceive()
+            .FindByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_WhenUserDoesNotHavePermission_ThrowsUnauthorizedException()
+    public async Task Handle_WhenUserNotFound_ReturnsUnauthorized()
     {
-        // Arrange
         var userId = Guid.NewGuid();
-        var fakeUser = new User { Id = userId };
-
         _currentUserService.UserId.Returns(userId);
-        _userManager.FindByIdAsync(userId.ToString()).Returns(fakeUser);
-        // مستخدم ليس لديه أدوار (Teacher/Assistant/Admin)
-        _userManager.GetRolesAsync(fakeUser).Returns(new List<string> { "Student" });
+        _identityService.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns((User?)null);
 
         var command = new DeleteLessonCommand(1);
 
-        // Act
-        Func<Task> act = async () => await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(command, CancellationToken.None);
 
-        // Assert
-        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Only teachers, assistants, and admins can delete lessons");
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Unauthorized);
     }
 
     [Fact]
-    public async Task Handle_WhenLessonDoesNotExist_ThrowsNotFoundException()
+    public async Task Handle_WhenUserDoesNotHavePermission_ReturnsUnauthorized()
     {
-        // Arrange
         var userId = Guid.NewGuid();
-        var fakeUser = new User { Id = userId };
+        var fakeUser = CreateUserWithRole(userId, "Student");
 
         _currentUserService.UserId.Returns(userId);
-        _userManager.FindByIdAsync(userId.ToString()).Returns(fakeUser);
-        _userManager.GetRolesAsync(fakeUser).Returns(new List<string> { AppRoles.Admin });
-        _lessonRepo.FirstOrDefaultAsync(Arg.Any<LessonWithEnrollmentSpec>(), Arg.Any<CancellationToken>())
-            .Returns((Lesson?)null);
+        _identityService.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(fakeUser);
 
         var command = new DeleteLessonCommand(1);
 
-        // Act
-        Func<Task> act = async () => await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(command, CancellationToken.None);
 
-        // Assert
-        await act.Should().ThrowAsync<NotFoundException>();
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Handle_WhenLessonDoesNotExist_ReturnsNotFound()
+    {
+        var userId = Guid.NewGuid();
+        var fakeUser = CreateUserWithRole(userId, AppRoles.Admin);
+
+        _currentUserService.UserId.Returns(userId);
+        _identityService.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(fakeUser);
+        _lessonRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<LessonWithProjectionSpec<LessonDeletionInfo>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((LessonDeletionInfo?)null);
+
+        var command = new DeleteLessonCommand(1);
+
+        var result = await _sut.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.NotFound);
+        result.Errors.Should().Contain($"Lesson with id '{command.LessonId}' was not found");
     }
 
     [Fact]
     public async Task Handle_ValidRequest_DeletesLessonAndReturnsSuccess()
     {
-        // Arrange
         var userId = Guid.NewGuid();
-        var fakeUser = new User { Id = userId };
-        var fakeLesson = new Lesson { Id = 1 };
+        var fakeUser = CreateUserWithRole(userId, AppRoles.Teacher);
+        var lessonInfo = CreateLessonInfo(id: 1);
 
         _currentUserService.UserId.Returns(userId);
-        _userManager.FindByIdAsync(userId.ToString()).Returns(fakeUser);
-        _userManager.GetRolesAsync(fakeUser).Returns(new List<string> { AppRoles.Teacher });
-        _lessonRepo.FirstOrDefaultAsync(Arg.Any<LessonWithEnrollmentSpec>(), Arg.Any<CancellationToken>())
-            .Returns(fakeLesson);
+        _identityService.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(fakeUser);
+        _lessonRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<LessonWithProjectionSpec<LessonDeletionInfo>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(lessonInfo);
 
         var command = new DeleteLessonCommand(1);
 
-        // Act
         var result = await _sut.Handle(command, CancellationToken.None);
 
-        // Assert
-        result.Succeeded.Should().BeTrue();
-        result.Data.Should().Be("Lesson deleted successfully");
+        result.IsSuccess.Should().BeTrue();
+        result.Status.Should().Be(ResultStatus.NoContent);
 
-        _lessonRepo.Received(1).Delete(fakeLesson);
+        _lessonRepo.Received(1).Delete(Arg.Is<Lesson>(l => l.Id == 1));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_WhenLessonHasThumbnail_DeletesThumbnailFromStorage()
     {
-        // Arrange
         var userId = Guid.NewGuid();
-        var fakeUser = new User { Id = userId };
-        var fakeLesson = new Lesson { Id = 1, ImageThumbnailUrl = "thumbnails/lesson-1.png" };
+        var fakeUser = CreateUserWithRole(userId, AppRoles.Teacher);
+        var lessonInfo = CreateLessonInfo(id: 1, imageThumbnailUrl: "thumbnails/lesson-1.png");
 
         _currentUserService.UserId.Returns(userId);
-        _userManager.FindByIdAsync(userId.ToString()).Returns(fakeUser);
-        _userManager.GetRolesAsync(fakeUser).Returns(new List<string> { AppRoles.Teacher });
-        _lessonRepo.FirstOrDefaultAsync(Arg.Any<LessonWithEnrollmentSpec>(), Arg.Any<CancellationToken>())
-            .Returns(fakeLesson);
+        _identityService.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(fakeUser);
+        _lessonRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<LessonWithProjectionSpec<LessonDeletionInfo>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(lessonInfo);
 
         var command = new DeleteLessonCommand(1);
 
-        // Act
         await _sut.Handle(command, CancellationToken.None);
 
-        // Assert
-        await _storageService.Received(1).DeleteFileAsync("prisma", fakeLesson.ImageThumbnailUrl);
+        await _storageService
+            .Received(1)
+            .DeleteFileAsync("prisma", lessonInfo.ImageThumbnailUrl!, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_WhenLessonHasNoThumbnail_DoesNotCallStorageService()
     {
-        // Arrange
         var userId = Guid.NewGuid();
-        var fakeUser = new User { Id = userId };
-        var fakeLesson = new Lesson { Id = 1, ImageThumbnailUrl = null };
+        var fakeUser = CreateUserWithRole(userId, AppRoles.Teacher);
+        var lessonInfo = CreateLessonInfo(id: 1, imageThumbnailUrl: null);
 
         _currentUserService.UserId.Returns(userId);
-        _userManager.FindByIdAsync(userId.ToString()).Returns(fakeUser);
-        _userManager.GetRolesAsync(fakeUser).Returns(new List<string> { AppRoles.Teacher });
-        _lessonRepo.FirstOrDefaultAsync(Arg.Any<LessonWithEnrollmentSpec>(), Arg.Any<CancellationToken>())
-            .Returns(fakeLesson);
+        _identityService.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(fakeUser);
+        _lessonRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<LessonWithProjectionSpec<LessonDeletionInfo>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(lessonInfo);
 
         var command = new DeleteLessonCommand(1);
 
-        // Act
         await _sut.Handle(command, CancellationToken.None);
 
-        // Assert
-        await _storageService.DidNotReceive().DeleteFileAsync(Arg.Any<string>(), Arg.Any<string>());
+        await _storageService
+            .DidNotReceive()
+            .DeleteFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_WhenSectionsHaveAssetIds_DeletesVideosFromVideoStorage()
     {
-        // Arrange
         var userId = Guid.NewGuid();
-        var fakeUser = new User { Id = userId };
-        var sectionWithAsset = new Section { Id = 1, AssetId = "asset-123" };
-        var sectionWithoutAsset = new Section { Id = 2, AssetId = null };
-        var fakeLesson = new Lesson
-        {
-            Id = 1,
-            Sections = new List<Section> { sectionWithAsset, sectionWithoutAsset }
-        };
+        var fakeUser = CreateUserWithRole(userId, AppRoles.Teacher);
+        var lessonInfo = CreateLessonInfo(
+            id: 1,
+            sectionAssetIds: new List<string?> { "asset-123", null }
+        );
 
         _currentUserService.UserId.Returns(userId);
-        _userManager.FindByIdAsync(userId.ToString()).Returns(fakeUser);
-        _userManager.GetRolesAsync(fakeUser).Returns(new List<string> { AppRoles.Teacher });
-        _lessonRepo.FirstOrDefaultAsync(Arg.Any<LessonWithEnrollmentSpec>(), Arg.Any<CancellationToken>())
-            .Returns(fakeLesson);
+        _identityService.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(fakeUser);
+        _lessonRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<LessonWithProjectionSpec<LessonDeletionInfo>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(lessonInfo);
 
         var command = new DeleteLessonCommand(1);
 
-        // Act
         await _sut.Handle(command, CancellationToken.None);
 
-        // Assert
-        await _videoStorageService.Received(1).DeleteVideoAsync("asset-123");
-        await _videoStorageService.Received(1).DeleteVideoAsync(Arg.Any<string>());
+        await _videoStorageService
+            .Received(1)
+            .DeleteVideoAsync("asset-123", Arg.Any<CancellationToken>());
+        await _videoStorageService
+            .Received(1)
+            .DeleteVideoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_WhenLessonHasEnrollments_ClearsEnrollmentsBeforeDeleting()
+    public async Task Handle_WhenLessonHasEnrollments_DeletesEachEnrollmentByStub()
     {
-        // Arrange
         var userId = Guid.NewGuid();
-        var fakeUser = new User { Id = userId };
-        var fakeLesson = new Lesson
-        {
-            Id = 1,
-            Enrollments = new List<Enrollment> { new Enrollment() }
-        };
+        var fakeUser = CreateUserWithRole(userId, AppRoles.Teacher);
+        var lessonInfo = CreateLessonInfo(id: 1, enrollmentIds: new List<int> { 10, 20 });
 
         _currentUserService.UserId.Returns(userId);
-        _userManager.FindByIdAsync(userId.ToString()).Returns(fakeUser);
-        _userManager.GetRolesAsync(fakeUser).Returns(new List<string> { AppRoles.Teacher });
-        _lessonRepo.FirstOrDefaultAsync(Arg.Any<LessonWithEnrollmentSpec>(), Arg.Any<CancellationToken>())
-            .Returns(fakeLesson);
+        _identityService.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(fakeUser);
+        _lessonRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<LessonWithProjectionSpec<LessonDeletionInfo>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(lessonInfo);
 
         var command = new DeleteLessonCommand(1);
 
-        // Act
         await _sut.Handle(command, CancellationToken.None);
 
-        // Assert
-        fakeLesson.Enrollments.Should().BeEmpty();
-        _lessonRepo.Received(1).Delete(fakeLesson);
+        _enrollmentRepo.Received(1).Delete(Arg.Is<Enrollment>(e => e.Id == 10));
+        _enrollmentRepo.Received(1).Delete(Arg.Is<Enrollment>(e => e.Id == 20));
+        _lessonRepo.Received(1).Delete(Arg.Is<Lesson>(l => l.Id == 1));
+    }
+
+    [Fact]
+    public async Task Handle_WhenLessonHasNoEnrollments_DoesNotCallEnrollmentDelete()
+    {
+        var userId = Guid.NewGuid();
+        var fakeUser = CreateUserWithRole(userId, AppRoles.Teacher);
+        var lessonInfo = CreateLessonInfo(id: 1);
+
+        _currentUserService.UserId.Returns(userId);
+        _identityService.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(fakeUser);
+        _lessonRepo
+            .FirstOrDefaultAsync(
+                Arg.Any<LessonWithProjectionSpec<LessonDeletionInfo>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(lessonInfo);
+
+        var command = new DeleteLessonCommand(1);
+
+        await _sut.Handle(command, CancellationToken.None);
+
+        await _enrollmentRepo
+            .DidNotReceive()
+            .DeleteAsync(Arg.Any<Enrollment>(), Arg.Any<CancellationToken>());
     }
 }

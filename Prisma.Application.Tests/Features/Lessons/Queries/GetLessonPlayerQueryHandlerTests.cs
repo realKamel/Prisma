@@ -1,209 +1,362 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+using Ardalis.Result;
 using FluentAssertions;
 using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.ObjectStorage;
+using Prisma.Application.Abstractions.Persistence;
 using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Common.Responses.Generic;
+using Prisma.Application.Abstractions.VideoServices;
 using Prisma.Application.Features.Lessons.Queries.GetLessonPlayer;
+using Prisma.Application.Tests.TestSupport;
+using Prisma.Domain.Aggregates.VideoLibraryAggregate;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.QuizAggregate;
+using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
-using Prisma.Domain.Exceptions;
-using Prisma.Domain.Interfaces;
-using Prisma.Domain.Specifications.Lessons;
-using Xunit;
+using Prisma.Domain.ValueObjects.ContentDomain;
+using Prisma.Domain.ValueObjects.UserDomain;
 
 namespace Prisma.Application.Tests.Features.Lessons.Queries;
 
 public class GetLessonPlayerQueryHandlerTests
 {
-    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly IRepository<Lesson, int> _lessonRepo = Substitute.For<IRepository<Lesson, int>>();
-    private readonly ICurrentUserService _currentUserService = Substitute.For<ICurrentUserService>();
-    private readonly IVideoStorageService _videoStorageService = Substitute.For<IVideoStorageService>();
+    private static readonly DateTimeOffset Now = new(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+    private const string CdnHostname = "cdn.example.com";
+    private const string ZoneSecurityKey = "zone-security-key";
+
+    private readonly IReadonlyAppDbContext _dbContext = Substitute.For<IReadonlyAppDbContext>();
+
+    private readonly ICurrentUserService _currentUserService =
+        Substitute.For<ICurrentUserService>();
+
+    private readonly IVideoStreamServices _videoStreamServices =
+        Substitute.For<IVideoStreamServices>();
+
+    private readonly IVideoStorageService _videoStorageService =
+        Substitute.For<IVideoStorageService>();
+
     private readonly IStorageService _storageService = Substitute.For<IStorageService>();
+    private readonly TimeProvider _timeProvider = Substitute.For<TimeProvider>();
+
+    private readonly List<Lesson> _lessons = [];
+    private readonly List<VideoLibrary> _libraries = [];
+
     private readonly GetLessonPlayerQueryHandler _sut;
 
     public GetLessonPlayerQueryHandlerTests()
     {
-        _unitOfWork.GetOrCreateRepository<Lesson, int>().Returns(_lessonRepo);
+        _dbContext.Entity<Lesson, int>().Returns(_ => _lessons.AsAsyncQueryable());
+        _dbContext.Entity<VideoLibrary, int>().Returns(_ => _libraries.AsAsyncQueryable());
+        _timeProvider.GetUtcNow().Returns(Now);
 
-        _sut = new GetLessonPlayerQueryHandler(_unitOfWork, _currentUserService, _videoStorageService, _storageService);
+        _sut = new GetLessonPlayerQueryHandler(
+            _dbContext,
+            _currentUserService,
+            _videoStreamServices,
+            _videoStorageService,
+            _storageService,
+            _timeProvider
+        );
     }
 
     [Fact]
-    public async Task Handle_WhenUserIsNotAuthenticated_ThrowsUnauthorizedException()
+    public async Task Handle_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
     {
-        // Arrange
-        var query = new GetLessonPlayerQuery(1);
-        _currentUserService.UserId.Returns((Guid?)null); // مستخدم غير مسجل دخول
+        _currentUserService.UserId.Returns((Guid?)null);
 
-        // Act
-        Func<Task> act = async () => await _sut.Handle(query, CancellationToken.None);
+        var result = await _sut.Handle(new GetLessonPlayerQuery(Guid.NewGuid()), default);
 
-        // Assert
-        await act.Should().ThrowAsync<UnauthorizedException>()
-            .WithMessage("User must be authenticated to access lesson player");
+        result.Status.Should().Be(ResultStatus.Unauthorized);
     }
 
     [Fact]
-    public async Task Handle_WhenLessonDoesNotExist_ThrowsNotFoundException()
+    public async Task Handle_WhenLessonDoesNotExist_ReturnsNotFoundInsteadOfThrowing()
     {
-        // Arrange
-        var query = new GetLessonPlayerQuery(1);
-        var currentUserId = Guid.NewGuid();
-        _currentUserService.UserId.Returns(currentUserId);
+        _currentUserService.UserId.Returns(Guid.NewGuid());
+        var lessonId = Guid.NewGuid();
 
-        // محاكاة إرجاع null عند البحث عن الدرس
-        _lessonRepo.FirstOrDefaultAsync(Arg.Any<LessonPlayerWithDetailsSpecification>(), Arg.Any<CancellationToken>())
-            .Returns((Lesson)null);
+        var result = await _sut.Handle(new GetLessonPlayerQuery(lessonId), default);
 
-        // Act
-        Func<Task> act = async () => await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
-        await act.Should().ThrowAsync<NotFoundException>();
+        result.Status.Should().Be(ResultStatus.NotFound);
+        result.Errors.Should().Contain($"Lesson with id '{lessonId}' was not found");
     }
 
     [Fact]
-    public async Task Handle_WhenLessonExists_ReturnsCompleteMappedLessonPlayerResult()
+    public async Task Handle_WhenStudentIsNotEnrolled_ReturnsForbidden()
     {
-        // Arrange
-        var lessonId = 1;
-        var query = new GetLessonPlayerQuery(lessonId);
-        var currentUserId = Guid.NewGuid();
-        _currentUserService.UserId.Returns(currentUserId);
+        var lesson = CreateLesson();
+        var studentId = Guid.NewGuid();
+        _lessons.Add(lesson);
+        _currentUserService.UserId.Returns(studentId);
 
-        // 1. إعداد بيانات الـ Sections والـ Progress
-        var fakeSections = new List<Section>
+        var result = await _sut.Handle(new GetLessonPlayerQuery(lesson.PublicId), default);
+
+        result.Status.Should().Be(ResultStatus.Forbidden);
+    }
+
+    [Fact]
+    public async Task Handle_WhenStudentIsEnrolled_MapsSectionsProgressAndSignedPlaybackUrl()
+    {
+        var studentId = Guid.NewGuid();
+        var lesson = CreateLesson();
+        lesson.Enrollments.Add(CreateEnrollment(studentId, expiresAt: Now.AddDays(10)));
+
+        var sectionWithoutVideo = new Section
         {
-            new()
-            {
-                Id = 101,
-                Title = "شرح قاعدة المضارع البسيط",
-                Duration = new TimeSpan(0, 45, 0),
-                SortOrder = 1,
-                PlaybackId = "video-playback-123",
-                Progresses = new List<SectionProgress>
+            Id = 202,
+            Title = "بدون فيديو",
+            SortOrder = 1,
+            TimeDuration = TimeDuration.FromMinutes(5).Value,
+            PlaybackId = "legacy-playback-202",
+            Progresses =
+            [
+                new SectionProgress
                 {
-                    new() { StudentId = currentUserId, IsCompleted = true, WatchedSeconds = 2700 }
-                }
-            }
+                    StudentId = studentId,
+                    IsCompleted = false,
+                    WatchedSeconds = 12.5,
+                },
+            ],
         };
 
-        // 2. إعداد بيانات المواد الدراسية الـ Materials
-        var fakeMaterials = new List<LessonMaterial>
-{
-    new()
-    {
-        Id = 201,
-        Title = "ملخص الدرس.pdf",
-        DownloadUrl = "materials/summary.pdf",
-        Type = 0 // التعديل هنا: مرر الرقم 0 مباشرةً ليقوم الـ Handler بتحويله إلى "pdf"
+        var providerVideoId = Guid.NewGuid();
+        var video = Video
+            .Create(
+                providerVideoId,
+                providerVideoLibraryId: 1,
+                title: "Section video",
+                storageSizeBytes: 1024,
+                durationInSeconds: 300,
+                processingStatus: VideoStatus.Finished,
+                thumbnailUrl: new Uri("https://cdn.example.com/thumb-101.jpg")
+            )
+            .Value;
+
+        var readySection = new Section
+        {
+            Id = 101,
+            Title = "شرح القاعدة",
+            SortOrder = 2,
+            TimeDuration = TimeDuration.FromMinutes(45).Value,
+            Video = video,
+            Progresses =
+            [
+                new SectionProgress
+                {
+                    StudentId = studentId,
+                    IsCompleted = true,
+                    WatchedSeconds = 2700,
+                },
+            ],
+        };
+
+        lesson.Sections.Add(sectionWithoutVideo);
+        lesson.Sections.Add(readySection);
+        _lessons.Add(lesson);
+        _libraries.Add(CreateActiveLibrary(lesson.TeacherId!.Value));
+
+        _currentUserService.UserId.Returns(studentId);
+        _videoStreamServices
+            .GenerateSecuredPlaybackUrl(
+                CdnHostname,
+                providerVideoId,
+                ZoneSecurityKey,
+                Arg.Any<TimeDuration>()
+            )
+            .Returns(new Uri("https://cdn.example.com/playlist.m3u8?token=abc"));
+        _storageService
+            .GetDownloadUrlAsync("poster.jpg")
+            .Returns("https://cdn.example.com/poster.jpg");
+        _videoStorageService
+            .GetVideoUrlAsync("legacy-playback-202")
+            .Returns("https://legacy.example.com/legacy-playback-202.m3u8");
+
+        var result = await _sut.Handle(new GetLessonPlayerQuery(lesson.PublicId), default);
+
+        result.IsSuccess.Should().BeTrue();
+
+        var player = result.Value;
+        player.Title.Should().Be("Unit 1");
+        player.Subject.Should().Be("Math");
+        player.Teacher.Should().Be("Ahmed Mostafa");
+        player.Category.Should().Be("Math · Unit 1");
+        player.VideoPoster.Should().Be("https://cdn.example.com/poster.jpg");
+        player.ValidityDays.Should().Be(10);
+        player.IsEnrollmentCompleted.Should().BeFalse();
+        player.EnrollmentId.Should().NotBe(Guid.Empty);
+
+        // Sections are ordered by SortOrder, not by insertion order.
+        player.Sections.Should().HaveCount(2);
+        player.Sections[0].SectionId.Should().Be(202);
+        // Legacy playback id keeps the old url as the fallback.
+        player
+            .Sections[0]
+            .ContentUrl.Should()
+            .Be("https://legacy.example.com/legacy-playback-202.m3u8");
+        player.Sections[0].PlaybackUrls.Should().BeNull();
+        player.Sections[0].ThumbnailUrl.Should().BeNull();
+        player.Sections[0].IsCompleted.Should().BeFalse();
+        player.Sections[0].WatchedSeconds.Should().Be(12.5);
+
+        player.Sections[1].SectionId.Should().Be(101);
+        player.Sections[1].ContentUrl.Should().BeNull();
+        player
+            .Sections[1]
+            .PlaybackUrls.Should()
+            .Be("https://cdn.example.com/playlist.m3u8?token=abc");
+        player.Sections[1].ThumbnailUrl.Should().Be("https://cdn.example.com/thumb-101.jpg");
+        player.Sections[1].IsCompleted.Should().BeTrue();
+        player.Sections[1].Progress.Should().Be(100);
+        player.Sections[1].Duration.Seconds.Should().Be(45 * 60);
     }
-};
 
-        // 3. إعداد الكويز ومحاولة الطالب
-        var fakeQuiz = new Quiz
-        {
-            Id = 5,
-            TimeInMinutes = TimeSpan.FromMinutes(20),
-            TotalDegree = 100,
-            Questions = new List<QuestionLessonQuiz> { new(), new() }, // سؤالين
-            Attempts = new List<QuizAttempt>
+    [Fact]
+    public async Task Handle_WhenSectionVideoIsNotReady_LeavesPlaybackUrlsEmpty()
+    {
+        var studentId = Guid.NewGuid();
+        var lesson = CreateLesson();
+        lesson.Enrollments.Add(CreateEnrollment(studentId));
+        lesson.Sections.Add(
+            new Section
             {
-                new() { StudentId = currentUserId } // الطالب قام بمحاولة حل الكويز سابقاً
+                Id = 303,
+                Title = "Processing",
+                SortOrder = 1,
+                Video = Video
+                    .Create(
+                        Guid.NewGuid(),
+                        providerVideoLibraryId: 1,
+                        title: "Processing video",
+                        storageSizeBytes: 1024,
+                        durationInSeconds: 300,
+                        processingStatus: VideoStatus.Processing
+                    )
+                    .Value,
             }
+        );
+        _lessons.Add(lesson);
+        _libraries.Add(CreateActiveLibrary(lesson.TeacherId!.Value));
+        _currentUserService.UserId.Returns(studentId);
+
+        var result = await _sut.Handle(new GetLessonPlayerQuery(lesson.PublicId), default);
+
+        result.IsSuccess.Should().BeTrue();
+        var section = result.Value.Sections.Should().ContainSingle().Subject;
+        section.ContentUrl.Should().BeNull();
+        section.PlaybackUrls.Should().BeNull();
+        _videoStreamServices
+            .DidNotReceive()
+            .GenerateSecuredPlaybackUrl(
+                Arg.Any<string>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<TimeDuration>()
+            );
+    }
+
+    [Fact]
+    public async Task Handle_WhenTeacherHasNoActiveLibrary_LeavesPlaybackUrlsEmpty()
+    {
+        var studentId = Guid.NewGuid();
+        var lesson = CreateLesson();
+        lesson.Enrollments.Add(CreateEnrollment(studentId));
+        lesson.Sections.Add(
+            new Section
+            {
+                Id = 404,
+                Title = "Ready but no library",
+                SortOrder = 1,
+                Video = Video
+                    .Create(
+                        Guid.NewGuid(),
+                        providerVideoLibraryId: 1,
+                        title: "Ready video",
+                        storageSizeBytes: 1024,
+                        durationInSeconds: 300,
+                        processingStatus: VideoStatus.Finished
+                    )
+                    .Value,
+            }
+        );
+        _lessons.Add(lesson);
+        _currentUserService.UserId.Returns(studentId);
+
+        var result = await _sut.Handle(new GetLessonPlayerQuery(lesson.PublicId), default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Sections.Should().ContainSingle().Which.ContentUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_WhenEnrollmentHasExpired_FallsBackToThirtyValidityDays()
+    {
+        var studentId = Guid.NewGuid();
+        var lesson = CreateLesson();
+        lesson.Enrollments.Add(CreateEnrollment(studentId, expiresAt: Now.AddDays(-3)));
+        _lessons.Add(lesson);
+
+        _currentUserService.UserId.Returns(studentId);
+
+        var result = await _sut.Handle(new GetLessonPlayerQuery(lesson.PublicId), default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ValidityDays.Should().Be(30);
+    }
+
+    private static Lesson CreateLesson()
+    {
+        var teacher = new Teacher
+        {
+            Subject = "Math",
+            FullName = FullName.Create("Ahmed", "Mostafa").Value,
         };
 
-        // 4. إعداد الواجب وتطبيق الإرسال
-        var fakeAssignment = new Assignment
-        {
-            Id = 9,
-            ContentURL = "assignments/task1.pdf",
-            DueDate = DateTimeOffset.UtcNow.AddDays(5),
-            Submissions = new List<AssignmentSubmission>
-            {
-                new() { StudentId = currentUserId, Title = "حل الطالب للواجب.pdf" }
-            }
-        };
+        var lesson = Lesson
+            .Create(
+                title: "Unit 1",
+                description: "Intro unit",
+                prerequisiteId: null,
+                isPublished: true,
+                outcomes: ["Outcome A"],
+                teacherId: Guid.CreateVersion7(),
+                price: 100m,
+                currency: "EGP",
+                durationInSeconds: 3600
+            )
+            .Value;
 
-        // 5. تجميع بيانات الدرس والـ Enrollment
-        var fakeLesson = new Lesson
-        {
-            Id = lessonId,
-            Title = "الوحدة الأولى: قواعد",
-            Description = "شرح تفصيلي لقواعد الوحدة الأولى",
-            ImageThumbnailUrl = "poster.jpg",
-            Price = 150.00m,
-            Sections = fakeSections,
-            LessonMaterials = fakeMaterials,
-            Quiz = fakeQuiz,
-            Assignment = fakeAssignment,
-            Enrollments = new List<Enrollment>
-            {
-                new() { StudentId = currentUserId, ExpiresAt = DateTimeOffset.UtcNow.AddDays(10) } // متبقي 10 أيام صلاحية
-            }
-        };
+        lesson.Teacher = teacher;
+        lesson.ImageThumbnailUrl = "poster.jpg";
 
-        _lessonRepo.FirstOrDefaultAsync(Arg.Any<LessonPlayerWithDetailsSpecification>(), Arg.Any<CancellationToken>())
-            .Returns(fakeLesson);
+        return lesson;
+    }
 
-        // عمل مَوك للخدمات الخارجية التي تُستدعى داخل الحلقات التكرارية (Loops)
-        _videoStorageService.GetVideoUrlAsync("video-playback-123").Returns(Task.FromResult("https://streaming.com/video1"));
-        _storageService.GetDownloadUrlAsync("prisma", "materials/summary.pdf").Returns(Task.FromResult("https://download.com/summary.pdf"));
-        _storageService.GetDownloadUrlAsync("prisma", "assignments/task1.pdf").Returns(Task.FromResult("https://download.com/task1.pdf"));
+    private static Enrollment CreateEnrollment(Guid studentId, DateTimeOffset? expiresAt = null)
+    {
+        var enrollment = Enrollment
+            .Create(
+                studentId,
+                lessonId: 1,
+                EnrollmentMethod.TeacherGrant,
+                startDate: Now.AddDays(-5),
+                endDate: expiresAt ?? Now.AddDays(30)
+            )
+            .Value;
 
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
+        return enrollment;
+    }
 
-        // Assert
-        result.Should().NotBeNull();
-        result.Succeeded.Should().BeTrue();
-        result.Data.Should().NotBeNull();
-
-        // التحقق من الحقول الأساسية وثوابت المادة والمعلم
-        result.Data.Id.Should().Be(lessonId);
-        result.Data.Title.Should().Be("الوحدة الأولى: قواعد");
-        result.Data.Subject.Should().Be("لغه انجليزيه");
-        result.Data.Teacher.Should().Be("أ. أحمد مصطفى");
-        result.Data.Category.Should().Be("لغه انجليزيه · الوحدة الأولى: قواعد");
-        result.Data.VideoPoster.Should().Be("poster.jpg");
-        result.Data.ValidityDays.Should().BeGreaterThan(0); // التحقق من حساب الأيام المتبقية
-
-        // التحقق من الـ Sections والـ Progress والروابط المرجعة من الـ Video Storage
-        result.Data.Sections.Should().HaveCount(1);
-        result.Data.Sections[0].Id.Should().Be(1); // SortOrder
-        result.Data.Sections[0].SectionId.Should().Be(101);
-        result.Data.Sections[0].Duration.Should().Be("00:45:00");
-        result.Data.Sections[0].IsCompleted.Should().BeTrue();
-        result.Data.Sections[0].Progress.Should().Be(100);
-        result.Data.Sections[0].ContentUrl.Should().Be("https://streaming.com/video1");
-        result.Data.Sections[0].WatchedSeconds.Should().Be(2700);
-
-        // التحقق من الـ Materials والتحويل التلقائي لنوع الملف النصي (switch case)
-        result.Data.Materials.Should().HaveCount(1);
-        result.Data.Materials[0].Title.Should().Be("ملخص الدرس.pdf");
-        result.Data.Materials[0].Type.Should().Be("pdf");
-        result.Data.Materials[0].DownloadUrl.Should().Be("https://download.com/summary.pdf");
-
-        // التحقق من أوبجكت الكويز
-        result.Data.Quiz.Should().NotBeNull();
-        result.Data.Quiz!.Id.Should().Be(5);
-        result.Data.Quiz.QuestionsCount.Should().Be(2);
-        result.Data.Quiz.DurationMinutes.Should().Be(20);
-        result.Data.Quiz.PassingScore.Should().Be(100);
-        result.Data.Quiz.IsAttempted.Should().BeTrue();
-
-        // التحقق من أوبجكت الواجب وتاريخ الاستحقاق ورابط التحميل
-        result.Data.Assignment.Should().NotBeNull();
-        result.Data.Assignment!.Id.Should().Be(9);
-        result.Data.Assignment.ContentURL.Should().Be("https://download.com/task1.pdf");
-        result.Data.Assignment.FileName.Should().Be("حل الطالب للواجب.pdf");
-        result.Data.Assignment.DueDate.Should().Be(fakeAssignment.DueDate.ToString("yyyy-MM-dd"));
+    private static VideoLibrary CreateActiveLibrary(Guid teacherId)
+    {
+        var library = VideoLibrary.Create(teacherId).Value;
+        library.ConfigureProviderCredentials(
+            providerId: 1,
+            libraryApiKey: "library-api-key",
+            readOnlyApiKey: "read-only-api-key",
+            pullZoneId: 1
+        );
+        library.ConfigureExternalProvider(CdnHostname, ZoneSecurityKey);
+        library.MarkAsActive();
+        return library;
     }
 }

@@ -1,26 +1,33 @@
-﻿
+using Prisma.Application.Abstractions.Identity;
+
 namespace Prisma.Application.Tests.Features.Quizzes.Queries.GetStudentQuizzesList;
 
+using Ardalis.Result;
 using Ardalis.Specification;
 using NSubstitute;
 using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Common.Responses.Generic;
 using Prisma.Application.Features.Quizzes.Dtos;
 using Prisma.Application.Features.Quizzes.Queries.GetStudentQuizzesList;
+using Prisma.Application.Features.Quizzes.Specifications;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.QuizAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Enums;
 using Prisma.Domain.Interfaces;
-using Prisma.Domain.Specifications.Quizzes;
 
 public class GetStudentQuizzesListQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
-    private readonly IRepository<Student, Guid> _studentRepository = Substitute.For<IRepository<Student, Guid>>();
-    private readonly IRepository<Enrollment, int> _enrollmentRepository = Substitute.For<IRepository<Enrollment, int>>();
-    private readonly IRepository<Quiz, int> _quizRepository = Substitute.For<IRepository<Quiz, int>>();
+    private readonly IRepository<Student, Guid> _studentRepository = Substitute.For<
+        IRepository<Student, Guid>
+    >();
+    private readonly IRepository<Enrollment, int> _enrollmentRepository = Substitute.For<
+        IRepository<Enrollment, int>
+    >();
+    private readonly IRepository<Quiz, int> _quizRepository = Substitute.For<
+        IRepository<Quiz, int>
+    >();
     private readonly GetStudentQuizzesListQueryHandler _handler;
 
     private static readonly Guid StudentId = Guid.NewGuid();
@@ -36,7 +43,10 @@ public class GetStudentQuizzesListQueryHandlerTests
 
         // default: student has an academic year, no enrolled lessons unless overridden
         _studentRepository
-            .FirstOrDefaultAsync(Arg.Any<ISpecification<Student, int?>>(), Arg.Any<CancellationToken>())
+            .FirstOrDefaultAsync(
+                Arg.Any<ISpecification<Student, int?>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((int?)1);
 
         _enrollmentRepository
@@ -48,19 +58,20 @@ public class GetStudentQuizzesListQueryHandlerTests
 
     #region Helpers
 
-    private static QuizAttempt CreateAttempt(
+    private static AttemptProjection CreateAttempt(
         QuizAttemptStatus status,
         decimal degree = 0m,
-        DateTimeOffset? submittedAt = null) =>
+        DateTimeOffset? submittedAt = null
+    ) =>
         new()
         {
-            StudentId = StudentId,
+            Id = 1,
             Status = status,
             Degree = degree,
-            SubmittedAt = submittedAt ?? Now.AddMinutes(-5)
+            SubmittedAt = submittedAt ?? Now.AddMinutes(-5),
         };
 
-    private static Quiz CreateQuiz(
+    private static StudentQuizzesListProjection CreateQuiz(
         int id = 1,
         string title = "Quiz",
         decimal totalDegree = 100m,
@@ -68,34 +79,30 @@ public class GetStudentQuizzesListQueryHandlerTests
         DateTimeOffset? dueDate = null,
         int durationMinutes = 30,
         int questionsCount = 5,
-        QuizAttempt? attempt = null)
+        AttemptProjection? attempt = null
+    )
     {
-        var quiz = new Quiz
+        return new StudentQuizzesListProjection
         {
             Id = id,
             Title = title,
             TotalDegree = totalDegree,
             AvailableFrom = availableFrom,
             DueDate = dueDate,
-            TimeInMinutes = TimeSpan.FromMinutes(durationMinutes),
-            Questions = Enumerable.Range(1, questionsCount)
-                .Select(_ => new QuestionLessonQuiz())
-                .ToList()
+            DurationMinutes = durationMinutes,
+            QuestionsCount = questionsCount,
+            Attempt = attempt,
         };
-
-        if (attempt is not null)
-            quiz.Attempts.Add(attempt);
-
-        return quiz;
     }
 
-    private void SetupQuizzes(params Quiz[] quizzes) =>
+    private void SetupQuizzes(params StudentQuizzesListProjection[] quizzes) =>
         _quizRepository
             .ListAsync(Arg.Any<StudentQuizzesSpecification>(), Arg.Any<CancellationToken>())
             .Returns(quizzes.ToList());
 
-    private static StudentQuizListItemDto GetSingleItem(Result<StudentQuizzesListResponseDto> result) =>
-        Assert.Single(result.Data!.Items);
+    private static StudentQuizListItemDto GetSingleItem(
+        Result<StudentQuizzesListResponseDto> result
+    ) => Assert.Single(result.Value!.Items);
 
     #endregion
 
@@ -109,7 +116,10 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);
@@ -125,7 +135,10 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);
@@ -140,7 +153,10 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);
@@ -155,7 +171,10 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);
@@ -170,12 +189,19 @@ public class GetStudentQuizzesListQueryHandlerTests
     public async Task Handle_WhenGradedAndDueDatePassed_ReturnsDoneStatusWithScore()
     {
         // Arrange
-        var attempt = CreateAttempt(QuizAttemptStatus.Graded, degree: 85m, submittedAt: Now.AddDays(-2));
+        var attempt = CreateAttempt(
+            QuizAttemptStatus.Graded,
+            degree: 85m,
+            submittedAt: Now.AddDays(-2)
+        );
         var quiz = CreateQuiz(totalDegree: 100m, dueDate: Now.AddDays(-1), attempt: attempt);
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);
@@ -193,7 +219,10 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);
@@ -210,7 +239,10 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);
@@ -226,7 +258,10 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);
@@ -243,7 +278,10 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);
@@ -258,24 +296,39 @@ public class GetStudentQuizzesListQueryHandlerTests
     public async Task Handle_ComputesAverageAndBestScoreFromDoneItemsOnly()
     {
         // Arrange
-        var doneQuiz1 = CreateQuiz(id: 1, totalDegree: 100m, dueDate: Now.AddDays(-1),
-            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 80m)); // 80%
+        var doneQuiz1 = CreateQuiz(
+            id: 1,
+            totalDegree: 100m,
+            dueDate: Now.AddDays(-1),
+            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 80m)
+        ); // 80%
 
-        var doneQuiz2 = CreateQuiz(id: 2, totalDegree: 50m, dueDate: Now.AddDays(-1),
-            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 40m)); // 80%
+        var doneQuiz2 = CreateQuiz(
+            id: 2,
+            totalDegree: 50m,
+            dueDate: Now.AddDays(-1),
+            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 40m)
+        ); // 80%
 
-        var doneQuiz3 = CreateQuiz(id: 3, totalDegree: 100m, dueDate: Now.AddDays(-1),
-            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 100m)); // 100%
+        var doneQuiz3 = CreateQuiz(
+            id: 3,
+            totalDegree: 100m,
+            dueDate: Now.AddDays(-1),
+            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 100m)
+        ); // 100%
 
         var pendingQuiz = CreateQuiz(id: 4, attempt: CreateAttempt(QuizAttemptStatus.InProgress));
 
         SetupQuizzes(doneQuiz1, doneQuiz2, doneQuiz3, pendingQuiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
-        var stats = result.Data!.Stats;
+        var stats = result.Value!.Stats;
         Assert.Equal(4, stats.Total);
         Assert.Equal(3, stats.DoneCount);
         Assert.Equal(1, stats.PendingCount);
@@ -291,10 +344,13 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
-        var stats = result.Data!.Stats;
+        var stats = result.Value!.Stats;
         Assert.Equal(0, stats.AverageScorePercent);
         Assert.Equal(0, stats.BestScorePercent);
     }
@@ -303,15 +359,21 @@ public class GetStudentQuizzesListQueryHandlerTests
     public async Task Handle_WhenDoneItemHasZeroTotalDegree_ExcludesItFromScoreCalculation()
     {
         // Arrange - avoid division by zero; this quiz shouldn't count toward stats
-        var quiz = CreateQuiz(totalDegree: 0m, dueDate: Now.AddDays(-1),
-            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 0m));
+        var quiz = CreateQuiz(
+            totalDegree: 0m,
+            dueDate: Now.AddDays(-1),
+            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 0m)
+        );
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
-        var stats = result.Data!.Stats;
+        var stats = result.Value!.Stats;
         Assert.Equal(1, stats.DoneCount); // still counted as "done" status
         Assert.Equal(0, stats.AverageScorePercent); // but excluded from the average calc
     }
@@ -320,19 +382,26 @@ public class GetStudentQuizzesListQueryHandlerTests
     public async Task Handle_StatsReflectFullListRegardlessOfFilter()
     {
         // Arrange
-        var doneQuiz = CreateQuiz(id: 1, totalDegree: 100m, dueDate: Now.AddDays(-1),
-            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 90m));
+        var doneQuiz = CreateQuiz(
+            id: 1,
+            totalDegree: 100m,
+            dueDate: Now.AddDays(-1),
+            attempt: CreateAttempt(QuizAttemptStatus.Graded, degree: 90m)
+        );
         var newQuiz = CreateQuiz(id: 2, availableFrom: null, dueDate: null);
 
         SetupQuizzes(doneQuiz, newQuiz);
 
         // Act - filter to only "done"
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery("done"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery("done"),
+            CancellationToken.None
+        );
 
         // Assert
-        Assert.Equal(2, result.Data!.Stats.Total); // stats computed on full unfiltered set
-        Assert.Single(result.Data.Items); // but returned items are filtered
-        Assert.Equal("done", result.Data.Items.Single().Status);
+        Assert.Equal(2, result.Value!.Stats.Total); // stats computed on full unfiltered set
+        Assert.Single(result.Value.Items); // but returned items are filtered
+        Assert.Equal("done", result.Value.Items.Single().Status);
     }
 
     #endregion
@@ -348,10 +417,13 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz1, quiz2);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
-        Assert.Equal(2, result.Data!.Items.Count);
+        Assert.Equal(2, result.Value!.Items.Count);
     }
 
     [Fact]
@@ -363,10 +435,13 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(quiz1, quiz2);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery("all"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery("all"),
+            CancellationToken.None
+        );
 
         // Assert
-        Assert.Equal(2, result.Data!.Items.Count);
+        Assert.Equal(2, result.Value!.Items.Count);
     }
 
     [Fact]
@@ -378,10 +453,13 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(newQuiz, pendingQuiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery("new"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery("new"),
+            CancellationToken.None
+        );
 
         // Assert
-        var item = Assert.Single(result.Data!.Items);
+        var item = Assert.Single(result.Value!.Items);
         Assert.Equal("new", item.Status);
     }
 
@@ -393,11 +471,14 @@ public class GetStudentQuizzesListQueryHandlerTests
         SetupQuizzes(newQuiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery("done"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery("done"),
+            CancellationToken.None
+        );
 
         // Assert
-        Assert.Empty(result.Data!.Items);
-        Assert.Equal(1, result.Data.Stats.Total);
+        Assert.Empty(result.Value!.Items);
+        Assert.Equal(1, result.Value.Stats.Total);
     }
 
     #endregion
@@ -415,12 +496,16 @@ public class GetStudentQuizzesListQueryHandlerTests
             durationMinutes: 45,
             questionsCount: 8,
             availableFrom: null,
-            dueDate: null);
+            dueDate: null
+        );
 
         SetupQuizzes(quiz);
 
         // Act
-        var result = await _handler.Handle(new GetStudentQuizzesListQuery(null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetStudentQuizzesListQuery(null),
+            CancellationToken.None
+        );
 
         // Assert
         var item = GetSingleItem(result);

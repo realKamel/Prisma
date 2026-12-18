@@ -1,245 +1,338 @@
-using System.Text;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Ardalis.Result.AspNetCore;
 using Hangfire;
 using HealthChecks.UI.Client;
-using Microsoft.Agents.AI.DevUI;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using JasperFx.CodeGeneration.Model;
+using JasperFx.Core;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.EntityFrameworkCore;
 using Prisma.API.Filters;
+using Prisma.API.Localization;
 using Prisma.API.Middlewares;
 using Prisma.Application;
 using Prisma.Application.Abstractions.BackgroundJobs;
+using Prisma.Application.Abstractions.Localization;
 using Prisma.Application.Common.Constants;
-using Prisma.Infrastructure;
+using Prisma.Domain.Common;
+using Prisma.Domain.Exceptions;
 using Prisma.Infrastructure.BackgroundJobs.Jobs;
-using Prisma.Infrastructure.Services.Auth;
+using Prisma.Infrastructure.DependenciesInjections;
+using Prisma.Infrastructure.Persistence;
 using Prisma.Infrastructure.Services.DataSeeding;
 using Serilog;
+using StackExchange.Redis;
+using tusdotnet;
+using tusdotnet.Interfaces;
+using tusdotnet.Models;
+using tusdotnet.Stores;
+using Wolverine;
+using Wolverine.EntityFrameworkCore;
+using Wolverine.ErrorHandling;
+using Wolverine.Http;
+using Wolverine.Postgresql;
+using Wolverine.Redis;
 
 namespace Prisma.API.Extensions;
 
-public static class WebAppHelper
+public static partial class WebAppHelper
 {
-    extension(IServiceCollection services)
+    internal static void AddWebAppServices(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment hostEnvironment
+    )
     {
-        public void AddWebAppServices(IConfiguration configuration, IHostEnvironment hostEnvironment)
+        // web api services
+        services.AddSerilog(
+            (sp, loggerConfiguration) =>
+                loggerConfiguration
+                    .ReadFrom.Configuration(configuration)
+                    .ReadFrom.Services(sp)
+                    .Enrich.FromLogContext()
+        );
+
+        services.AddProblemDetails(options =>
         {
-            // web api services
-            services.AddSerilog((sp, loggerConfiguration) => loggerConfiguration
-                .ReadFrom.Configuration(configuration)
-                .ReadFrom.Services(sp)
-                .Enrich.FromLogContext());
-            services.AddControllers();
-            services.AddOpenApi();
-
-            services.AddScoped<GlobalExceptionHandlingMiddleware>();
-
-            //Application Services
-            services.AddApplicationServices();
-
-            //Infrastructure Services
-            services.AddInfrastructureServices(configuration, hostEnvironment);
-
-            services.AddJwtAuthentication(configuration, hostEnvironment);
-
-            services.AddOutputCache(options =>
+            options.CustomizeProblemDetails = ctx =>
             {
-                //  Default policy for ALL endpoints
-                options.AddBasePolicy(builder =>
-                    builder.Expire(TimeSpan.FromSeconds(10)));
+                ctx.ProblemDetails.Extensions.TryAdd("traceId", ctx.HttpContext.TraceIdentifier);
+            };
+        });
 
-                // Named policies
-                options.AddPolicy(CachePolicyNames.Short.Name, builder =>
-                    builder.Expire(CachePolicyNames.Short.Duration));
-
-                options.AddPolicy(CachePolicyNames.Long.Name, builder =>
-                    builder.Expire(CachePolicyNames.Long.Duration));
+        services
+            .AddControllers(options => options.AddDefaultResultConvention())
+            .AddJsonOptions(options =>
+            {
+                options.JsonSerializerOptions.Converters.Add(
+                    new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)
+                );
             });
 
-            // Add forwarded headers BEFORE anything else that reads the request scheme
-            //services.Configure<ForwardedHeadersOptions>(options =>
-            //{
-            //    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        services.AddApiVersioningConfiguration();
 
-            //    // Trust Caddy (Docker internal network) — safe since Caddy is only entry point
-            //    options.KnownIPNetworks.Clear();
-            //    options.KnownProxies.Clear();
-            //});
-
-            services.AddHealthChecks();
-            // .AddNpgSql(
-            //     configuration.GetConnectionString("DefaultSqlConnection")!,
-            //     name: "PostgreSQL Database",
-            //     failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
-            //     tags: new[] { "db", "postgres" }
-            // );
-            // services.AddHealthChecksUI(setup =>
-            // {
-            //     // Points the UI dashboard to the JSON data endpoint mapped below
-            //     setup.AddHealthCheckEndpoint("Application Database Health", "/health-json");
-            //     setup.SetEvaluationTimeInSeconds(15); // Polls every 15 seconds
-            //     setup.DisableDatabaseMigrations();
-            // }).AddSqliteStorage("Data Source=healthchecks.db");
-
-            services.AddOpenAIResponses();
-            services.AddOpenAIConversations();
-            services.AddDevUI();
-        }
-
-        private void AddJwtAuthentication(IConfiguration configuration,
-            IHostEnvironment hostEnvironment)
+        if (hostEnvironment.IsDevelopment())
         {
-            var jwtSettings = configuration.GetSection("JwtSettings").Get<JwtSettings>()!;
-            var key = Encoding.UTF8.GetBytes(jwtSettings.Secret);
-
-            services
-                .AddAuthentication(options =>
-                {
-                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-                })
-                .AddJwtBearer(options =>
-                {
-                    options.Events = new JwtBearerEvents
-                    {
-                        OnMessageReceived = context =>
-                        {
-                            context.Token = context.Request.Cookies[AppCookies.AccessToken];
-                            return Task.CompletedTask;
-                        }
-                    };
-
-                    if (hostEnvironment.IsDevelopment())
-                    {
-                        options.TokenValidationParameters = new TokenValidationParameters
-                        {
-                            ValidateIssuer = false,
-                            ValidateAudience = false,
-                            ValidateLifetime = true,
-                            ValidateIssuerSigningKey = true,
-                            // ValidIssuer = jwtSettings.Issuer,
-                            // ValidAudience = jwtSettings.Audience,
-                            IssuerSigningKey = new SymmetricSecurityKey(key),
-                            ClockSkew = TimeSpan.Zero
-                        };
-                    }
-                    else
-                    {
-                        options.TokenValidationParameters = new TokenValidationParameters
-                        {
-                            ValidateIssuer = true,
-                            ValidateAudience = true,
-                            ValidateLifetime = true,
-                            ValidateIssuerSigningKey = true,
-                            ValidIssuer = jwtSettings.Issuer,
-                            ValidAudience = jwtSettings.Audience,
-                            IssuerSigningKey = new SymmetricSecurityKey(key),
-                            ClockSkew = TimeSpan.Zero
-                        };
-                    }
-
-                    options.RequireHttpsMetadata = !hostEnvironment.IsDevelopment();
-                });
-
             services.AddCors(options =>
             {
-                options.AddPolicy("Dev", policy =>
-                {
-                    policy.WithOrigins("http://localhost:4200")
-                        .AllowAnyHeader()
-                        .AllowAnyMethod()
-                        .AllowCredentials();
-                });
-                options.AddPolicy("CorsPolicy", policy =>
-                {
-                    policy.WithOrigins(
-                            "http://localhost:4200", // Dev Angular
-                            "https://localhost:4200", // If Angular also behind proxy
-                            "https://prismaedu.netlify.app/") // Prod
-                        .AllowCredentials()
-                        .AllowAnyHeader()
-                        .AllowAnyMethod();
-                });
+                options.AddPolicy(
+                    "TusLocal",
+                    policy =>
+                    {
+                        policy
+                            .WithOrigins("http://localhost:4200")
+                            .AllowAnyMethod()
+                            .AllowAnyHeader()
+                            .AllowCredentials()
+                            .WithExposedHeaders(
+                                "Location",
+                                "Tus-Resumable",
+                                "Tus-Version",
+                                "Tus-Extension",
+                                "Tus-Max-Size",
+                                "Upload-Offset",
+                                "Upload-Length",
+                                "Upload-Metadata",
+                                "Upload-Defer-Length",
+                                "Upload-Concat",
+                                "Upload-Expires",
+                                "Retry-After"
+                            );
+                    }
+                );
             });
-            // services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+        }
 
-            // services.AddAuthorization(options =>
-            // {
-            //     foreach (var (policy, permissions) in AppClaims.Policies.PermissionMap)
-            //     {
-            //         options.AddPolicy(policy, builder =>
-            //             builder.RequireAssertion(ctx =>
-            //                 permissions.All(p =>
-            //                     ctx.User.Claims.Any(c => c.Type == AppClaims.PermissionsClaim && c.Value == p))));
-            //     }
-            // });
+        services.AddExceptionHandler<GlobalExceptionHandler>();
 
-            services.AddAuthorization(options =>
+        //Application Services
+        services.AddApplicationServices(configuration, hostEnvironment);
+
+        //Infrastructure Services
+        services.AddInfrastructureServices(configuration, hostEnvironment);
+
+        // Presentation-layer bindings for real-time
+        services.AddRealTimeServices();
+
+        services.AddJwtAuthentication(configuration, hostEnvironment);
+        services.AddOutputCacheServices(configuration);
+        services.AddLocalizationServices();
+        services.AddRateLimiterConfiguration(configuration);
+        services.AddObservabilityServices();
+
+        // Add forwarded headers BEFORE anything else that reads the request scheme
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders =
+                ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+            // Clear known networks and proxies so .NET trusts (Caddy|Traefik)'s headers inside Docker
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
+        // services.AddOpenAIResponses();
+        // services.AddOpenAIConversations();
+        // services.AddDevUI();
+
+        var connectionStrings = configuration
+            .GetSection(ConnectionStringsOptions.SectionName)
+            .Get<ConnectionStringsOptions>();
+
+        ArgumentNullException.ThrowIfNull(connectionStrings);
+
+        var multiplexer = ConnectionMultiplexer.Connect(
+            new ConfigurationOptions
             {
-                foreach (var policy in AppClaims.Policies.All)
-                {
-                    options.AddPolicy(policy, p =>
-                        p.RequireClaim(AppClaims.PermissionsClaim, policy));
-                }
-            });
+                EndPoints = { connectionStrings.ValkeyMessaging },
+                AbortOnConnectFail = false,
+                ConnectRetry = 10,
+                ConnectTimeout = 5000,
+                SyncTimeout = 5000,
+            }
+        );
+        services.AddKeyedSingleton<IConnectionMultiplexer>("messaging", multiplexer);
+        services.AddSingleton<ITusStore>(_ => new TusDiskStore("/uploads"));
+        services.AddWolverineHttp();
+    }
+
+    private static void AddLocalizationServices(this IServiceCollection services)
+    {
+        services.AddLocalization();
+        services.AddTransient<IAppLocalizer, AppLocalizer>();
+    }
+
+    internal static async Task UseDataSeedingAsync(this WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider.GetRequiredService<IDataSeeder>();
+        await services.SeedAppDataAsync();
+    }
+
+    internal static void UseRecurringJobs(this WebApplication app)
+    {
+        using IServiceScope scope = app.Services.CreateScope();
+        IBackgroundJobService jobService =
+            scope.ServiceProvider.GetRequiredService<IBackgroundJobService>();
+
+        //Every Friday at 10:00 PM
+        jobService.AddOrUpdateRecurring<ReportGenerationJob>(
+            JobQueues.Reporting,
+            x => x.GenerateWeekly(),
+            Cron.Weekly(DayOfWeek.Friday, 22, 0)
+        );
+
+        // Every minute — catches quiz attempts whose time ran out without the student re-opening the page
+        jobService.AddOrUpdateRecurring<QuizAttemptFinalizationJob>(
+            JobQueues.QuizAttemptFinalization,
+            x => x.FinalizeExpiredAttempts(CancellationToken.None),
+            Cron.Daily()
+        );
+    }
+
+    internal static void UseHangfireUi(this WebApplication app)
+    {
+        app.UseHangfireDashboard(
+            "/hangfire",
+            new DashboardOptions
+            {
+                Authorization = [new HangfireDashboardAuthFilter()], //TODO: restrict to admins
+            }
+        );
+    }
+
+    internal static void MapAppHealthChecks(this WebApplication app)
+    {
+        // 1. Liveness Probe (Lightweight)
+        // Kubernetes uses this to know if the app process is alive.
+        // We exclude heavy checks (like DB), so a temporary DB blip doesn't restart the whole pod.
+        app.MapHealthChecks(
+            "/health/live",
+            new HealthCheckOptions
+            {
+                Predicate = check => !check.Tags.Contains("ready"), // Runs checks WITHOUT the "ready" tag
+                ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse,
+            }
+        );
+
+        // 2. Readiness Probe (Heavyweight)
+        // Kubernetes / Load Balancers use this to know if the app can accept traffic.
+        // This includes Postgres, Valkey, and Hangfire (as we tagged them with "ready").
+        app.MapHealthChecks(
+            "/health/ready",
+            new HealthCheckOptions
+            {
+                Predicate = check => check.Tags.Contains("ready"),
+                ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse,
+            }
+        );
+    }
+
+    internal static void MapOpenAiResponses(this WebApplication app, IHostEnvironment environment)
+    {
+        app.MapOpenAIResponses();
+        app.MapOpenAIConversations();
+        if (environment.IsDevelopment())
+        {
+            // Map DevUI endpoint to /devui
+            // app.MapDevUI();
         }
     }
 
-    extension(WebApplication app)
+    internal static void UseLocalization(this WebApplication app)
     {
-        public async Task UseDataSeedingAsync()
-        {
-            if (app.Environment.IsDevelopment())
+        var supportedCultures = new[] { new CultureInfo("en-US"), new CultureInfo("ar-EG") };
+        app.UseRequestLocalization(
+            new RequestLocalizationOptions
             {
-                using var scope = app.Services.CreateScope();
-                var services = scope.ServiceProvider.GetRequiredService<IDataSeeder>();
-                await services.SeedAppDataAsync();
+                DefaultRequestCulture = new RequestCulture("en-US"),
+                SupportedCultures = supportedCultures, // For dates, numbers, currency
+                SupportedUICultures = supportedCultures, // For string localizations
             }
-        }
+        );
+    }
 
-        public void UseRecurringJobs()
-        {
-            using (var scope = app.Services.CreateScope())
+    internal static void MapTusEndpoints(this WebApplication app)
+    {
+        app.MapTus(
+            "/tus",
+            httpContext =>
             {
-                var jobService = scope.ServiceProvider.GetRequiredService<IBackgroundJobService>();
+                var store = httpContext.RequestServices.GetRequiredService<ITusStore>();
 
-                //Every Friday at 10:00 PM
-                jobService.AddOrUpdateRecurring<ReportGenerationJob>(
-                    JobQueues.Reports,
-                    x => x.GenerateWeekly(),
-                    Cron.Weekly(DayOfWeek.Friday, 22, 0));
+                return Task.FromResult<DefaultTusConfiguration?>(
+                    new DefaultTusConfiguration
+                    {
+                        Store = store,
+                        MetadataParsingStrategy = MetadataParsingStrategy.AllowEmptyValues,
+                        UsePipelinesIfAvailable = true,
+                    }
+                );
             }
-        }
+        );
+    }
 
-        public void UseHangfireUi()
-        {
-            app.UseHangfireDashboard("/hangfire", new DashboardOptions
-            {
-                Authorization = [new HangfireDashboardAuthFilter()] //TODO: restrict to admins
-            });
-        }
+    internal static void UseWolverineWithConfiguration(
+        this IHostBuilder host,
+        IConfiguration configuration
+    )
+    {
+        var connectionStrings = configuration
+            .GetSection(ConnectionStringsOptions.SectionName)
+            .Get<ConnectionStringsOptions>();
 
-        public void MapHealthChecks()
-        {
-            app.MapHealthChecks("/health-json", new HealthCheckOptions
-            {
-                ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
-            });
-            app.MapHealthChecksUI(options =>
-            {
-                options.UIPath = "/health-ui"; // URL path to open in browser
-            });
-        }
+        ArgumentNullException.ThrowIfNull(connectionStrings);
 
-        public void MapOpenAiResponses(IHostEnvironment environment)
+        host.UseWolverine(options =>
         {
-            app.MapOpenAIResponses();
-            app.MapOpenAIConversations();
-            if (environment.IsDevelopment())
-            {
-                // Map DevUI endpoint to /devui
-                app.MapDevUI();
-            }
-        }
+            // Wolverine only scans the entry assembly by default, while chat event handlers
+            // and existing application handlers live in Prisma.Application.
+            options.Discovery.IncludeAssembly(typeof(ApplicationAssemblyMarker).Assembly);
+
+            // Enable EF Core transactional outbox & inbox middleware automatically
+            options.UseEntityFrameworkCoreTransactions();
+            //TODO:this must be fixed
+            options.ServiceLocationPolicy = ServiceLocationPolicy.AllowedButWarn;
+            // Automatically scrape and publish domain events from DbContext entities upon SaveChangesAsync
+            options.PublishDomainEventsFromEntityFrameworkCore<IDomainEventEnumerable>(e =>
+                e.DomainEvents
+            );
+
+            // Direct Wolverine to persist outbox messages using your database provider
+            options.PersistMessagesWithPostgresql(connectionStrings.DefaultSqlConnection);
+
+            // Enable durable outbox processing across all handlers/endpoints
+            options.Policies.UseDurableOutboxOnAllSendingEndpoints();
+
+            options.Policies.UseDurableInboxOnAllListeners();
+
+            options
+                .UseRedisTransport(
+                    (sp) => sp.GetRequiredKeyedService<IConnectionMultiplexer>("messaging")
+                )
+                .AutoProvision();
+
+            options.Policies.AutoApplyIdempotencyOnNonTransactionalHandlers();
+            options.MultipleHandlerBehavior = MultipleHandlerBehavior.Separated;
+            // Configure transient exceptions to retry with a cooldown
+            options
+                .Policies.OnException<HttpRequestException>()
+                .RetryWithCooldown(
+                    TimeSpan.FromSeconds(3),
+                    TimeSpan.FromSeconds(10),
+                    TimeSpan.FromSeconds(30)
+                );
+            options
+                .Policies.OnException<ConcurrencyConflictException>()
+                .Or<DbUpdateConcurrencyException>()
+                .RetryWithCooldown(
+                    TimeSpan.FromMilliseconds(200),
+                    TimeSpan.FromSeconds(1),
+                    TimeSpan.FromSeconds(5)
+                );
+        });
     }
 }

@@ -1,44 +1,88 @@
-using MediatR;
-using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Common.Responses.Generic;
+using Ardalis.Result;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Messaging;
+using Prisma.Application.Common.Constants;
+using Prisma.Domain.Aggregates.PaymentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.PaymentAggregate;
-using Prisma.Domain.Exceptions;
+using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.RedeemCodes;
+using RedeemCodeEntity = Prisma.Domain.Aggregates.PaymentAggregate.RedeemCode;
 
-using RedeemCodeEntity = Prisma.Domain.Entities.PaymentAggregate.RedeemCode;
 namespace Prisma.Application.Features.RedeemCodes.Commands.CreateCodeBatch;
 
-internal class CreateCodeBatchCommandHandler(
+internal sealed class CreateCodeBatchCommandHandler(
     IUnitOfWork unitOfWork,
-    ICurrentUserService currentUser)
-    : IRequestHandler<CreateCodeBatchCommand, Result<CreateCodeBatchResponse>>
+    ICurrentUserService currentUser,
+    IIdentityService userManager
+) : ICommandHandler<CreateCodeBatchCommand, Result<CreateCodeBatchResponse>>
 {
     private const string CodeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     public async Task<Result<CreateCodeBatchResponse>> Handle(
         CreateCodeBatchCommand request,
-        CancellationToken ct)
+        CancellationToken cancellationToken
+    )
     {
-        if (currentUser.UserId is not { } teacherId)
-            throw new UnauthorizedException("User is not authenticated.");
+        var userId = currentUser.UserId;
+
+        if (userId is null)
+        {
+            return Result.Unauthorized();
+        }
+
+        var user = await userManager.FindByIdAsync(userId.Value, cancellationToken);
+
+        if (user is null)
+        {
+            return Result.Unauthorized();
+        }
+
+        var roles = await userManager.GetRolesAsync(user);
+
+        if (!roles.Contains(AppRoles.Teacher) && !roles.Contains(AppRoles.Assistant))
+            return Result.Unauthorized();
+
+        Guid teacherId = Guid.Empty;
+
+        if (roles.Contains(AppRoles.Teacher))
+        {
+            teacherId = user.Id;
+        }
+        else if (roles.Contains(AppRoles.Assistant))
+        {
+            if (user is not Assistant assistant)
+            {
+                return Result.Error("Assistant record is missing teacher assignment.");
+            }
+
+            if (assistant.TeacherId is null)
+            {
+                return Result.Error("This assistant is not assigned to a teacher.");
+            }
+
+            teacherId = assistant.TeacherId.Value;
+        }
 
         // Verify lesson belongs to the requested academic year
         var academicYearLessonRepo = unitOfWork.GetOrCreateRepository<AcademicYearLesson, int>();
         var lessonLinked = await academicYearLessonRepo.AnyAsync(
-            new AcademicYearLessonExistsSpecification(request.LessonId, request.AcademicYearId), ct);
+            new AcademicYearLessonExistsSpecification(request.LessonId, request.AcademicYearId),
+            cancellationToken
+        );
 
         if (!lessonLinked)
-            throw new BadRequestException("This lesson does not belong to the selected academic year.");
+            return Result.Error("This lesson does not belong to the selected academic year.");
 
         // Verify teacher is linked to the requested academic year
         var teacherAcademicYearRepo = unitOfWork.GetOrCreateRepository<AcademicYearTeacher, int>();
         var teacherHasAccess = await teacherAcademicYearRepo.AnyAsync(
-            new TeacherAcademicYearExistsSpecification(teacherId, request.AcademicYearId), ct);
+            new TeacherAcademicYearExistsSpecification(teacherId, request.AcademicYearId),
+            cancellationToken
+        );
 
         if (!teacherHasAccess)
-            throw new ForbiddenException("You do not have access to this academic year.");
+            return Result.Forbidden("You do not have access to this academic year.");
 
         var prefix = string.IsNullOrWhiteSpace(request.Prefix)
             ? null
@@ -60,13 +104,9 @@ internal class CreateCodeBatchCommandHandler(
 
         var batchRepo = unitOfWork.GetOrCreateRepository<RedeemCodeEntity, int>();
         batchRepo.Add(batch);
-        await unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new CreateCodeBatchResponse
-        {
-            BatchId = batch.Id,
-            Codes = generatedCodes,
-        };
+        return new CreateCodeBatchResponse(BatchId: batch.Id, Codes: generatedCodes);
     }
 
     private static List<string> GenerateUniqueCodes(int count, string? prefix)

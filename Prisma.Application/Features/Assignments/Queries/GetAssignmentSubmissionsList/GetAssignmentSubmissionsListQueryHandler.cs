@@ -1,28 +1,39 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+using Ardalis.Result;
 using MediatR;
-using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Common.Responses.Generic;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Common.Constants;
 using Prisma.Application.Features.Assignments.Dtos;
 using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
 using Prisma.Domain.Entities.UserAggregate;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Assignments;
+using Prisma.Domain.Specifications.Enrollments;
 using Prisma.Domain.Specifications.Users;
 
 namespace Prisma.Application.Features.Assignments.Queries.GetAssignmentSubmissionsList;
 
-public class GetAssignmentSubmissionsListQueryHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUser)
-    : IRequestHandler<GetAssignmentSubmissionsListQuery, Result<AssignmentSubmissionsResponseDto>>
+public sealed class GetAssignmentSubmissionsListQueryHandler(
+    IUnitOfWork unitOfWork,
+    ICurrentUserService currentUser
+) : IRequestHandler<GetAssignmentSubmissionsListQuery, Result<AssignmentSubmissionsResponseDto>>
 {
     // Grace period for grading lock — if grading started more than 30 min ago, consider it abandoned
     private static readonly TimeSpan GradingLockExpiry = TimeSpan.FromMinutes(30);
 
-    public async Task<Result<AssignmentSubmissionsResponseDto>> Handle(GetAssignmentSubmissionsListQuery request, CancellationToken ct)
+    public async Task<Result<AssignmentSubmissionsResponseDto>> Handle(
+        GetAssignmentSubmissionsListQuery request,
+        CancellationToken cancellationToken
+    )
     {
-        var currentUserId = currentUser.UserId!.Value;
+        var userId = currentUser.UserId;
+
+        if (!currentUser.IsAuthenticated)
+        {
+            return Result.Unauthorized("User is not authenticated.");
+        }
+
+        userId = currentUser.WorkspaceId;
 
         var assignmentRepo = unitOfWork.GetOrCreateRepository<Assignment, int>();
         var enrollmentRepo = unitOfWork.GetOrCreateRepository<Enrollment, int>();
@@ -30,12 +41,12 @@ public class GetAssignmentSubmissionsListQueryHandler(IUnitOfWork unitOfWork, IC
 
         // 1. Fetch all assignments (filtered by lesson if provided)
         var assignments = await assignmentRepo.ListAsync(
-            new AssignmentsWithLessonSpecification(), ct);
+            new AssignmentsWithLessonSpecification(userId.Value),
+            cancellationToken
+        );
 
         if (request.LessonId.HasValue)
-            assignments = assignments
-                .Where(a => a.LessonId == request.LessonId.Value)
-                .ToList();
+            assignments = assignments.Where(a => a.LessonId == request.LessonId.Value).ToList();
 
         if (!assignments.Any())
             return new AssignmentSubmissionsResponseDto();
@@ -45,11 +56,15 @@ public class GetAssignmentSubmissionsListQueryHandler(IUnitOfWork unitOfWork, IC
 
         // 2. Single query for all enrollments across all relevant lessons
         var enrollments = await enrollmentRepo.ListAsync(
-            new EnrolledStudentsByLessonIdsSpecification(lessonIds), ct);
+            new EnrollmentsByLessonIdsSpecification(lessonIds),
+            cancellationToken
+        );
 
         // 3. Single query for all submissions across all relevant assignments
         var submissions = await submissionRepo.ListAsync(
-            new SubmissionsByAssignmentIdsSpecification(assignmentIds), ct);
+            new SubmissionsByAssignmentIdsSpecification(assignmentIds),
+            cancellationToken
+        );
 
         // Collect all GradingByUserIds that are not null
         var gradingUserIds = submissions
@@ -61,7 +76,10 @@ public class GetAssignmentSubmissionsListQueryHandler(IUnitOfWork unitOfWork, IC
         // Fetch their names in one query
         var userRepo = unitOfWork.GetOrCreateRepository<User, Guid>();
         var gradingUsers = gradingUserIds.Any()
-            ? await userRepo.ListAsync(new UsersByIdsSpecification(gradingUserIds), ct)
+            ? await userRepo.ListAsync(
+                new UsersByIdsSpecification(gradingUserIds),
+                cancellationToken
+            )
             : new List<User>();
 
         var gradingUserNamesById = gradingUsers.ToDictionary(
@@ -69,17 +87,14 @@ public class GetAssignmentSubmissionsListQueryHandler(IUnitOfWork unitOfWork, IC
             u => $"{u.FirstName} {u.LastName}".Trim()
         );
 
-
         // 4. Build lookups for O(1) access
-        var enrollmentsByLesson = enrollments.GroupBy(e => e.LessonId!.Value)
+        var enrollmentsByLesson = enrollments
+            .GroupBy(e => e.LessonId!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
 
         var submissionsByAssignmentAndStudent = submissions
             .GroupBy(s => s.AssignmentId)
-            .ToDictionary(
-                g => g.Key,
-                g => g.ToDictionary(s => s.StudentId)
-            );
+            .ToDictionary(g => g.Key, g => g.ToDictionary(s => s.StudentId));
 
         var assignmentById = assignments.ToDictionary(a => a.Id);
 
@@ -90,9 +105,13 @@ public class GetAssignmentSubmissionsListQueryHandler(IUnitOfWork unitOfWork, IC
         foreach (var assignment in assignments)
         {
             enrollmentsByLesson.TryGetValue(assignment.LessonId, out var lessonEnrollments);
-            if (lessonEnrollments is null) continue;
+            if (lessonEnrollments is null)
+                continue;
 
-            submissionsByAssignmentAndStudent.TryGetValue(assignment.Id, out var submissionByStudent);
+            submissionsByAssignmentAndStudent.TryGetValue(
+                assignment.Id,
+                out var submissionByStudent
+            );
             submissionByStudent ??= new Dictionary<Guid, AssignmentSubmission>();
 
             foreach (var enrollment in lessonEnrollments)
@@ -116,7 +135,8 @@ public class GetAssignmentSubmissionsListQueryHandler(IUnitOfWork unitOfWork, IC
                     fileUrl = submission.FileUrl;
                     score = submission.Score;
 
-                    var lockExpired = submission.GradingStartedAt.HasValue
+                    var lockExpired =
+                        submission.GradingStartedAt.HasValue
                         && now - submission.GradingStartedAt.Value > GradingLockExpiry;
 
                     if (submission.IsBeingGraded && !lockExpired)
@@ -134,31 +154,37 @@ public class GetAssignmentSubmissionsListQueryHandler(IUnitOfWork unitOfWork, IC
                     }
                 }
 
-                allItems.Add(new AssignmentSubmissionListItemDto
-                {
-                    SubmissionId = submission?.Id ?? 0,
-                    StudentId = student.Id,
-                    StudentName = $"{student.FirstName} {student.LastName}".Trim(),
-                    AssignmentId = assignment.Id,
-                    LessonTitle = assignment.Lesson?.Title ?? string.Empty,
-                    FileUrl = fileUrl,
-                    SubmittedAt = submittedAt,
-                    Score = score,
-                    MaxScore = assignment.Grade,
-                    Status = status,
-                    IsBeingGraded = isBeingGraded,
-                    GradingByUserName = isBeingGraded && submission?.GradingByUserId.HasValue == true
-                    ? gradingUserNamesById.GetValueOrDefault(submission.GradingByUserId.Value)
-                    : null
-                });
+                allItems.Add(
+                    new AssignmentSubmissionListItemDto
+                    {
+                        SubmissionId = submission?.Id ?? 0,
+                        StudentId = student.Id,
+                        StudentName = $"{student.FirstName} {student.LastName}".Trim(),
+                        AssignmentId = assignment.Id,
+                        LessonTitle = assignment.Lesson?.Title ?? string.Empty,
+                        FileUrl = fileUrl,
+                        SubmittedAt = submittedAt,
+                        Score = score,
+                        MaxScore = assignment.TotalMarks,
+                        Status = status,
+                        IsBeingGraded = isBeingGraded,
+                        GradingByUserName =
+                            isBeingGraded && submission?.GradingByUserId.HasValue == true
+                                ? gradingUserNamesById.GetValueOrDefault(
+                                    submission.GradingByUserId.Value
+                                )
+                                : null,
+                    }
+                );
             }
         }
 
         // 6. Apply search filter (by student name)
         if (!string.IsNullOrWhiteSpace(request.Search))
             allItems = allItems
-                .Where(i => i.StudentName
-                    .Contains(request.Search, StringComparison.OrdinalIgnoreCase))
+                .Where(i =>
+                    i.StudentName.Contains(request.Search, StringComparison.OrdinalIgnoreCase)
+                )
                 .ToList();
 
         // 7. Apply status filter
@@ -170,17 +196,14 @@ public class GetAssignmentSubmissionsListQueryHandler(IUnitOfWork unitOfWork, IC
         // 8. Pagination
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
-        var pagedItems = allItems
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
+        var pagedItems = allItems.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
         return new AssignmentSubmissionsResponseDto
         {
             Items = pagedItems,
             TotalCount = totalCount,
             Page = page,
-            PageSize = pageSize
+            PageSize = pageSize,
         };
     }
 }

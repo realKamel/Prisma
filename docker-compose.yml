@@ -1,6 +1,387 @@
 services:
-  prisma.api:
+  wasla.api:
     image: ${DOCKER_REGISTRY-}prismaapi
     build:
       context: .
       dockerfile: Prisma.API/Dockerfile
+    environment:
+      ApplicationUrls__BackendUrl: ${APP_BACKEND}
+      ApplicationUrls__FrontendUrl: ${APP_FRONTEND}
+      #ConnectionStrings__DefaultSqlConnection: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Include Error Detail=false;SSL Mode=Disable;"
+      #ConnectionStrings__DefaultSqlConnection: "Host=connection-pooler;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Include Error Detail=false;SSL Mode=Disable;GSS Encryption Mode=Disable;"
+      ConnectionStrings__DefaultSqlConnection: "Host=connection-pooler;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};No Reset On Close=true;Max Auto Prepare=0;Include Error Detail=true;SSL Mode=Disable;GSS Encryption Mode=Disable;"
+      ConnectionStrings__Valkey: "cache:6379"
+      ConnectionStrings__ValkeyMessaging: "messaging:6379"
+      IdentitySeed__AdminEmail: ${IDENTITY_SEED_ADMIN_EMAIL}
+      IdentitySeed__AdminPassword: ${IDENTITY_SEED_ADMIN_PASSWORD}
+      IdentitySeed__AdminPhone: ${IDENTITY_SEED_ADMIN_PHONE_NUMBER}
+      ObjectStorage__ServiceUrl: ${S3_ENDPOINT}
+      ObjectStorage__AccessKey: ${S3_ACCESS_KEY_ID}
+      ObjectStorage__SecretKey: ${S3_SECRET_ACCESS_KEY}
+      ObjectStorage__BucketName: ${S3_BUCKET_NAME}
+      ObjectStorage__Region: ${S3_BUCKET_REGION}
+      ObjectStorage__ForcePathStyle: ${S3_BUCKET_FORCE_PATH_STYLE}
+      PaymobSettings__SecretKey: ${PAYMOB_SECRET_KEY}
+      PaymobSettings__RedirectionUrl: ${PAYMOB_REDIRECTION_URL}
+      PaymobSettings__PublicKey: ${PAYMOB_PUBLIC_KEY}
+      PaymobSettings__NotificationUrl: ${PAYMOB_NOTIFICATION_URL}
+      PaymobSettings__IframeId: ${PAYMOB_IFRAME_ID}
+      PaymobSettings__HmacSecret: ${PAYMOB_HMAC_SECRET}
+      PaymobSettings__FawryIntegrationId: ${PAYMOB_FAWRY_INTEGRATION_ID}
+      PaymobSettings__CardIntegrationId: ${PAYMOB_CARD_INTEGRATION_ID}
+      JwtSettings__SecretKey: ${JWT_SECRET_KEY}
+      JwtSettings__Issuer: ${JWT_ISSUER}
+      JwtSettings__Audience: ${JWT_AUDIENCE}
+      Groq__ApiKey: ${GROQ_API_KEY}
+      BunnyDotNet__ApiKey: ${BUNNYDOTNET_APIKEY}
+      BunnyDotNet__CoreBaseUrl: ${BUNNYDOTNET_COREBASEURL}
+      BunnyDotNet__StreamBaseUrl: ${BUNNYDOTNET_STREAMBASEURL}
+      BunnyDotNet__DefaultPullZone: ${BUNNYDOTNET_DEFAULTPULLZONE}
+      BunnyDotNet__LibraryStreamWebhookPath: ${BUNNYDOTNET_LIBRARYSTREAMWEBHOOKPATH}
+      ResendOptions__ApiKey: ${RESEND_APIKEY}
+
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/health/ready" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    mem_limit: 3072m
+
+    restart: unless-stopped
+
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      connection-pooler:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  db:
+    image: pgvector/pgvector:pg18
+    container_name: wasla-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    mem_limit: 3072m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  cache:
+    image: valkey/valkey:9.0-alpine
+    container_name: wasla-cache
+    volumes:
+      - cache-data:/data
+    command: [ "valkey-server", "--maxmemory", "900mb", "--maxmemory-policy", "allkeys-lru" ]
+    healthcheck:
+      test: [ "CMD", "valkey-cli", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    mem_limit: 1024m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+  
+  messaging:
+    image: valkey/valkey:9.0-alpine
+    container_name: wasla-messaging
+    volumes:
+      - messaging-data:/data
+    command: [ "valkey-server", "--maxmemory","400mb", "--maxmemory-policy", "noeviction", "--appendonly","yes" ]
+    
+    mem_limit: 512m
+    healthcheck:
+      test: [ "CMD", "valkey-cli", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  connection-pooler:
+    image: edoburu/pgbouncer:v1.25.2-p0
+    container_name: wasla-pgbouncer
+    environment:
+      DB_HOST: ${PGBOUNCER_DB_HOST}
+      DB_PORT: ${PGBOUNCER_DB_PORT}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: ${POSTGRES_DB}
+      AUTH_USER: ${POSTGRES_USER}
+      PGBOUNCER_AUTH_USER: ${POSTGRES_USER}
+      STATS_USERS: ${POSTGRES_USER}
+      POOL_MODE: ${PGBOUNCER_POOL_MODE}
+      MAX_CLIENT_CONN: ${PGBOUNCER_MAX_CLIENT_CONN}
+      DEFAULT_POOL_SIZE: ${PGBOUNCER_DEFAULT_POOL_SIZE}
+      ADMIN_USERS: ${POSTGRES_USER}
+      AUTH_TYPE: scram-sha-256
+      LOG_CONNECTIONS: "0"
+      LOG_DISCONNECTIONS: "0"
+      LOG_POOLER_ERRORS: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+    healthcheck:
+      test: [ "CMD-SHELL", "PGPASSWORD=${POSTGRES_PASSWORD} pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_USER} -d pgbouncer" ]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  prometheus:
+    profiles: [ "observability" ]
+    image: prom/prometheus:v3.14.0
+    container_name: wasla-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=5GB
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 512m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  node-exporter:
+    profiles: [ "observability" ]
+    image: prom/node-exporter:v1.12.1
+    container_name: wasla-node-exporter
+    command: [ "--path.rootfs=/host" ]
+    pid: host
+    volumes:
+      - /:/host:ro
+    mem_limit: 64m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  cadvisor:
+    profiles: [ "observability" ]
+    image: ghcr.io/google/cadvisor:0.60.5
+    container_name: wasla-cadvisor
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    mem_limit: 256m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  loki:
+    profiles: [ "observability" ]
+    image: grafana/loki:3.7.7
+    container_name: wasla-loki
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./docker/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    mem_limit: 512m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  alloy:
+    profiles: [ "observability" ]
+    image: grafana/alloy:v1.19.2
+    container_name: wasla-alloy
+    command: run --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      loki:
+        condition: service_started
+    mem_limit: 256m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  grafana:
+    profiles: [ "observability" ]
+    image: grafana/grafana:13.0.8
+    container_name: wasla-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+    mem_limit: 512m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  pgbouncer-exporter:
+    profiles: [ "observability" ]
+    image: prometheuscommunity/pgbouncer-exporter:v0.12.1
+    container_name: wasla-pgbouncer-exporter
+    environment:
+      - DATA_SOURCE_NAME=postgresql://${PGBOUNCER_DB_USER}:${PGBOUNCER_DB_PASSWORD}@connection-pooler:5432/pgbouncer?sslmode=disable
+    depends_on:
+      connection-pooler:
+        condition: service_healthy
+    mem_limit: 32m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  valkey-exporter:
+    profiles: [ "observability" ]
+    image: oliver006/redis_exporter:v1.91.1
+    container_name: wasla-valkey-exporter
+    environment:
+      - REDIS_ADDR=cache:6379
+    depends_on:
+      cache:
+        condition: service_healthy
+    mem_limit: 32m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  tempo-init:
+    profiles: [ "observability" ]
+    image: busybox
+    container_name: wasla-tempo-init
+    command: [ "sh", "-c", "chown -R 10001:10001 /tmp/tempo" ]
+    volumes:
+      - tempo-data:/tmp/tempo
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  tempo:
+    profiles: [ "observability" ]
+    image: grafana/tempo:3.0.3
+    user: "10001:10001"
+    container_name: wasla-tempo
+    command: [ "-config.file=/etc/tempo.yaml" ]
+    volumes:
+      - ./docker/tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/tmp/tempo
+    mem_limit: 512m
+    depends_on:
+      tempo-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  postgres-exporter:
+    profiles: [ "observability" ]
+    image: prometheuscommunity/postgres-exporter:v0.20.1
+    container_name: wasla-postgres-exporter
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable"
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 32m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  clamav:
+    image: clamav/clamav:stable
+    container_name: wasla-clamav
+    restart: unless-stopped
+    volumes:
+      - clamav-data:/var/lib/clamav
+    expose:
+      - "3310"
+    mem_limit: 3g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  postgres-data:
+  cache-data:
+  prometheus-data:
+  loki-data:
+  grafana-data:
+  tempo-data:
+  messaging-data:
+  clamav-data:

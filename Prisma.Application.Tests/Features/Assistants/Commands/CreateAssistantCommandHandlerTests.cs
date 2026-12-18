@@ -1,24 +1,56 @@
 using System.Security.Claims;
+using Ardalis.Result;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
 using Prisma.Application.Features.Assistants.Commands.CreateAssistant;
 using Prisma.Domain.Entities.UserAggregate;
-using Prisma.Domain.Exceptions;
 
 namespace Prisma.Application.Tests.Features.Assistants.Commands;
 
 public class CreateAssistantCommandHandlerTests
 {
     private readonly IIdentityService _identityService;
+    private readonly ICurrentUserService _currentUserService;
     private readonly CreateAssistantCommandHandler _handler;
+
+    private static readonly Guid TeacherId = Guid.NewGuid();
 
     public CreateAssistantCommandHandlerTests()
     {
         _identityService = Substitute.For<IIdentityService>();
-        _handler = new CreateAssistantCommandHandler(_identityService);
+        _currentUserService = Substitute.For<ICurrentUserService>();
+        _currentUserService.IsAuthenticated.Returns(true);
+        _currentUserService.UserId.Returns(TeacherId);
+        _handler = new CreateAssistantCommandHandler(_identityService, _currentUserService);
+    }
+
+    [Fact]
+    public async Task Handle_WhenUserIsNotAuthenticated_ReturnsUnauthorized()
+    {
+        // Arrange
+        _currentUserService.IsAuthenticated.Returns(false);
+        var command = new CreateAssistantCommand(
+            "John",
+            "Doe",
+            "john.doe@example.com",
+            "+1234567890",
+            "SecureP@ss123!",
+            ["Policy1", "Policy2"]
+        );
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Unauthorized);
+        await _identityService
+            .DidNotReceive()
+            .FindByPhoneNumberAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -55,11 +87,11 @@ public class CreateAssistantCommandHandlerTests
 
         // Assert
         result.Should().NotBeNull();
-        result.Succeeded.Should().BeTrue();
-        result.Data.FirstName.Should().Be(command.FirstName);
-        // result.Data.SecondName.Should().Be(command.LastName);
-        result.Data.Policies.Should().BeEquivalentTo(command.Policies);
-        result.Data.Id.Should().NotBeEmpty();
+        result.IsSuccess.Should().BeTrue();
+        result.Value.FirstName.Should().Be(command.FirstName);
+        // result.Value.SecondName.Should().Be(command.LastName);
+        result.Value.Policies.Should().BeEquivalentTo(command.Policies);
+        result.Value.Id.Should().NotBeEmpty();
 
         await _identityService
             .Received(1)
@@ -69,23 +101,25 @@ public class CreateAssistantCommandHandlerTests
             .Received(1)
             .CreateAsync(
                 Arg.Is<Assistant>(a =>
-                    a.FirstName == command.FirstName &&
-                    a.LastName == command.LastName &&
-                    a.UserName == command.Email &&
-                    a.Email == command.Email &&
-                    a.PhoneNumber == command.PhoneNumber),
-                command.Password);
+                    a.FirstName == command.FirstName
+                    && a.SecondName == command.SecondName
+                    && a.UserName == command.Email
+                    && a.Email == command.Email
+                    && a.PhoneNumber == command.PhoneNumber
+                ),
+                command.Password
+            );
 
         await _identityService
             .Received(1)
             .AddClaimsAsync(
                 Arg.Any<Assistant>(),
                 Arg.Is<IEnumerable<Claim>>(claims =>
-                    claims.All(c => c.Type == AppClaims.PermissionsClaim)));
+                    claims.All(c => c.Type == AppClaims.PermissionsClaim)
+                )
+            );
 
-        await _identityService
-            .Received(1)
-            .AddToRoleAsync(Arg.Any<Assistant>(), AppRoles.Assistant);
+        await _identityService.Received(1).AddToRoleAsync(Arg.Any<Assistant>(), AppRoles.Assistant);
     }
 
     [Fact]
@@ -101,7 +135,6 @@ public class CreateAssistantCommandHandlerTests
             ["Policy1", "Policy2"]
         );
 
-
         var existingUser = new Assistant { PhoneNumber = command.PhoneNumber };
 
         _identityService
@@ -109,15 +142,13 @@ public class CreateAssistantCommandHandlerTests
             .Returns(existingUser);
 
         // Act
-        var act = async () => await _handler.Handle(command, CancellationToken.None);
+        var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
-        await act.Should().ThrowAsync<ConflictException>()
-            .WithMessage("User already exists");
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Conflict);
 
-        await _identityService
-            .DidNotReceive()
-            .CreateAsync(Arg.Any<Assistant>(), Arg.Any<string>());
+        await _identityService.DidNotReceive().CreateAsync(Arg.Any<Assistant>(), Arg.Any<string>());
     }
 
     [Fact]
@@ -133,15 +164,18 @@ public class CreateAssistantCommandHandlerTests
             ["Policy1", "Policy2"]
         );
 
-
         _identityService
             .FindByPhoneNumberAsync(command.PhoneNumber, Arg.Any<CancellationToken>())
             .Returns((Assistant)null!);
 
         var identityErrors = new[]
         {
-            new IdentityError { Code = "DuplicateUserName", Description = "Username already taken" },
-            new IdentityError { Code = "PasswordTooShort", Description = "Password is too short" }
+            new IdentityError
+            {
+                Code = "DuplicateUserName",
+                Description = "Username already taken",
+            },
+            new IdentityError { Code = "PasswordTooShort", Description = "Password is too short" },
         };
 
         _identityService
@@ -149,12 +183,13 @@ public class CreateAssistantCommandHandlerTests
             .Returns(IdentityResult.Failed(identityErrors));
 
         // Act
-        var act = async () => await _handler.Handle(command, CancellationToken.None);
+        var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
-        var exception = await act.Should().ThrowAsync<BadRequestException>();
-        exception.Which.Message.Should().Contain("DuplicateUserName");
-        exception.Which.Message.Should().Contain("PasswordTooShort");
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Error);
+        result.Errors.Should().Contain(e => e.Contains("DuplicateUserName"));
+        result.Errors.Should().Contain(e => e.Contains("PasswordTooShort"));
 
         await _identityService
             .DidNotReceive()
@@ -174,7 +209,6 @@ public class CreateAssistantCommandHandlerTests
             ["Policy1", "Policy2"]
         );
 
-
         _identityService
             .FindByPhoneNumberAsync(command.PhoneNumber, Arg.Any<CancellationToken>())
             .Returns((Assistant)null!);
@@ -183,18 +217,22 @@ public class CreateAssistantCommandHandlerTests
             .CreateAsync(Arg.Any<Assistant>(), command.Password)
             .Returns(IdentityResult.Success);
 
-        var claimErrors = new[] { new IdentityError { Code = "ClaimError", Description = "Invalid claim" } };
+        var claimErrors = new[]
+        {
+            new IdentityError { Code = "ClaimError", Description = "Invalid claim" },
+        };
 
         _identityService
             .AddClaimsAsync(Arg.Any<Assistant>(), Arg.Any<IEnumerable<Claim>>())
             .Returns(IdentityResult.Failed(claimErrors));
 
         // Act
-        var act = async () => await _handler.Handle(command, CancellationToken.None);
+        var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
-        var exception = await act.Should().ThrowAsync<BadRequestException>();
-        exception.Which.Message.Should().Contain("ClaimError");
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Error);
+        result.Errors.Should().Contain(e => e.Contains("ClaimError"));
 
         await _identityService
             .DidNotReceive()
@@ -214,7 +252,6 @@ public class CreateAssistantCommandHandlerTests
             ["Policy1", "Policy2"]
         );
 
-
         _identityService
             .FindByPhoneNumberAsync(command.PhoneNumber, Arg.Any<CancellationToken>())
             .Returns((Assistant)null!);
@@ -227,18 +264,22 @@ public class CreateAssistantCommandHandlerTests
             .AddClaimsAsync(Arg.Any<Assistant>(), Arg.Any<IEnumerable<Claim>>())
             .Returns(IdentityResult.Success);
 
-        var roleErrors = new[] { new IdentityError { Code = "RoleError", Description = "Role assignment failed" } };
+        var roleErrors = new[]
+        {
+            new IdentityError { Code = "RoleError", Description = "Role assignment failed" },
+        };
 
         _identityService
             .AddToRoleAsync(Arg.Any<Assistant>(), AppRoles.Assistant)
             .Returns(IdentityResult.Failed(roleErrors));
 
         // Act
-        var act = async () => await _handler.Handle(command, CancellationToken.None);
+        var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
-        var exception = await act.Should().ThrowAsync<BadRequestException>();
-        exception.Which.Message.Should().Contain("RoleError");
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Error);
+        result.Errors.Should().Contain(e => e.Contains("RoleError"));
     }
 
     [Fact]
@@ -256,7 +297,6 @@ public class CreateAssistantCommandHandlerTests
             "SecureP@ss123!",
             [validPolicy, invalidPolicy]
         );
-
 
         IEnumerable<Claim>? capturedClaims = null;
 

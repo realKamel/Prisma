@@ -1,4 +1,5 @@
-﻿using NSubstitute;
+using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Quizzes.Queries.GetQuizResult;
 using Prisma.Domain.Entities.QuizAggregate;
@@ -12,8 +13,12 @@ public class GetQuizResultQueryHandlerTests
 {
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
-    private readonly IRepository<Quiz, int> _quizRepository = Substitute.For<IRepository<Quiz, int>>();
-    private readonly IRepository<QuizAttempt, int> _attemptRepository = Substitute.For<IRepository<QuizAttempt, int>>();
+    private readonly IRepository<Quiz, int> _quizRepository = Substitute.For<
+        IRepository<Quiz, int>
+    >();
+    private readonly IRepository<QuizAttempt, int> _attemptRepository = Substitute.For<
+        IRepository<QuizAttempt, int>
+    >();
     private readonly GetQuizResultQueryHandler _handler;
 
     private static readonly Guid StudentId = Guid.NewGuid();
@@ -38,27 +43,44 @@ public class GetQuizResultQueryHandlerTests
             Type = QuestionType.MCQ,
             Choices = new List<Choice>
             {
-                new() { Id = correctChoiceId, Text = "4", IsCorrect = true },
-                new() { Id = correctChoiceId + 1, Text = "5", IsCorrect = false }
-            }
+                new()
+                {
+                    Id = correctChoiceId,
+                    Text = "4",
+                    IsCorrect = true,
+                },
+                new()
+                {
+                    Id = correctChoiceId + 1,
+                    Text = "5",
+                    IsCorrect = false,
+                },
+            },
         };
 
     private static WrittenQuestion CreateWrittenQuestion(int id) =>
-        new() { Id = id, Title = "Explain X", Type = QuestionType.Written, Answer = "model answer" };
+        new()
+        {
+            Id = id,
+            Title = "Explain X",
+            Type = QuestionType.Written,
+            Answer = "model answer",
+        };
 
     private static Quiz CreateQuiz(
         int id = 1,
         string title = "Quiz",
         decimal totalDegree = 100m,
         DateTimeOffset? dueDate = null,
-        List<QuestionLessonQuiz>? questions = null) =>
+        List<QuizQuestion>? questions = null
+    ) =>
         new()
         {
             Id = id,
             Title = title,
             TotalDegree = totalDegree,
             DueDate = dueDate,
-            Questions = questions ?? new List<QuestionLessonQuiz>()
+            Questions = questions ?? new List<QuizQuestion>(),
         };
 
     private static QuizAttempt CreateAttempt(
@@ -67,7 +89,8 @@ public class GetQuizResultQueryHandlerTests
         DateTimeOffset? updatedAt = null,
         int tabSwitchCount = 0,
         int copyPasteCount = 0,
-        List<AttemptAnswer>? answers = null) =>
+        List<AttemptAnswer>? answers = null
+    ) =>
         new()
         {
             Id = 1,
@@ -77,17 +100,23 @@ public class GetQuizResultQueryHandlerTests
             UpdatedAt = updatedAt,
             TabSwitchCount = tabSwitchCount,
             CopyPasteAttemptCount = copyPasteCount,
-            Answers = answers ?? new List<AttemptAnswer>()
+            Answers = answers ?? new List<AttemptAnswer>(),
         };
 
     private void SetupQuiz(Quiz? quiz) =>
         _quizRepository
-            .FirstOrDefaultAsync(Arg.Any<QuizWithQuestionsSpecification>(), Arg.Any<CancellationToken>())
+            .FirstOrDefaultAsync(
+                Arg.Any<QuizWithQuestionsSpecification>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(quiz);
 
     private void SetupAttempt(QuizAttempt? attempt) =>
         _attemptRepository
-            .FirstOrDefaultAsync(Arg.Any<StudentAttemptWithAnswersSpecification>(), Arg.Any<CancellationToken>())
+            .FirstOrDefaultAsync(
+                Arg.Any<StudentAttemptWithAnswersSpecification>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(attempt);
 
     #endregion
@@ -104,8 +133,8 @@ public class GetQuizResultQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal("الاختبار غير موجود", result.Message);
+        Assert.False(result.IsSuccess);
+        Assert.Equal("الاختبار غير موجود", result.GetResultMessage());
     }
 
     [Fact]
@@ -119,8 +148,8 @@ public class GetQuizResultQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal("لم يتم تسليم هذا الاختبار بعد", result.Message);
+        Assert.False(result.IsSuccess);
+        Assert.Equal("لم يتم تسليم هذا الاختبار بعد", result.GetResultMessage());
     }
 
     [Fact]
@@ -134,8 +163,8 @@ public class GetQuizResultQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.False(result.Succeeded);
-        Assert.Equal("لم يتم تسليم هذا الاختبار بعد", result.Message);
+        Assert.False(result.IsSuccess);
+        Assert.Equal("لم يتم تسليم هذا الاختبار بعد", result.GetResultMessage());
     }
 
     #endregion
@@ -154,11 +183,11 @@ public class GetQuizResultQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.True(result.Succeeded);
-        Assert.Equal("locked", result.Data!.Status);
-        Assert.Equal(quiz.DueDate, result.Data.AvailableAt);
-        Assert.Null(result.Data.Score);
-        Assert.Null(result.Data.Review);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("locked", result.Value!.Status);
+        Assert.Equal(quiz.DueDate, result.Value.AvailableAt);
+        Assert.Null(result.Value.Score);
+        Assert.Null(result.Value.Review);
     }
 
     [Fact]
@@ -173,7 +202,7 @@ public class GetQuizResultQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.Equal("locked", result.Data!.Status);
+        Assert.Equal("locked", result.Value!.Status);
     }
 
     #endregion
@@ -187,19 +216,32 @@ public class GetQuizResultQueryHandlerTests
         var quiz = CreateQuiz(dueDate: DateTimeOffset.UtcNow.AddDays(-1));
         SetupQuiz(quiz);
 
-        var attempt = CreateAttempt(QuizAttemptStatus.Submitted, answers:
-[
-    new AttemptAnswer { QuestionId = 1, IsCorrect = true, Score = 5m },   // graded correct
-    new AttemptAnswer { QuestionId = 2, IsCorrect = false, Score = 0m },  // graded incorrect
-    new AttemptAnswer { QuestionId = 3, Score = null }                    // still pending (written, ungraded)
-]);
+        var attempt = CreateAttempt(
+            QuizAttemptStatus.Submitted,
+            answers:
+            [
+                new AttemptAnswer
+                {
+                    QuestionId = 1,
+                    IsCorrect = true,
+                    Score = 5m,
+                }, // graded correct
+                new AttemptAnswer
+                {
+                    QuestionId = 2,
+                    IsCorrect = false,
+                    Score = 0m,
+                }, // graded incorrect
+                new AttemptAnswer { QuestionId = 3, Score = null }, // still pending (written, ungraded)
+            ]
+        );
         SetupAttempt(attempt);
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        var dto = result.Data!;
+        var dto = result.Value!;
         Assert.Equal("pending", dto.Status);
         Assert.Equal(1, dto.CorrectCount);
         Assert.Equal(1, dto.WrongCount);
@@ -220,7 +262,7 @@ public class GetQuizResultQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.Equal("pending", result.Data!.Status);
+        Assert.Equal("pending", result.Value!.Status);
     }
 
     #endregion
@@ -231,24 +273,44 @@ public class GetQuizResultQueryHandlerTests
     public async Task Handle_WhenDueDatePassedAndAttemptGraded_ReturnsDoneStatusWithScoreAndReview()
     {
         // Arrange
-        var quiz = CreateQuiz(totalDegree: 5m, dueDate: DateTimeOffset.UtcNow.AddDays(-1), questions:
-        [
-            new QuestionLessonQuiz { QuestionId = 1, Question = CreateMcqQuestion(1, correctChoiceId: 100), Degree = 5m }
-        ]);
+        var quiz = CreateQuiz(
+            totalDegree: 5m,
+            dueDate: DateTimeOffset.UtcNow.AddDays(-1),
+            questions:
+            [
+                new QuizQuestion
+                {
+                    QuestionId = 1,
+                    Question = CreateMcqQuestion(1, correctChoiceId: 100),
+                    Degree = 5m,
+                },
+            ]
+        );
         SetupQuiz(quiz);
 
         var gradedAt = DateTimeOffset.UtcNow.AddHours(-2);
-        var attempt = CreateAttempt(QuizAttemptStatus.Graded, degree: 5m, updatedAt: gradedAt, answers:
-        [
-            new AttemptAnswer { QuestionId = 1, ChoiceId = 100, IsCorrect = true, Score = 5m }
-        ]);
+        var attempt = CreateAttempt(
+            QuizAttemptStatus.Graded,
+            degree: 5m,
+            updatedAt: gradedAt,
+            answers:
+            [
+                new AttemptAnswer
+                {
+                    QuestionId = 1,
+                    ChoiceId = 100,
+                    IsCorrect = true,
+                    Score = 5m,
+                },
+            ]
+        );
         SetupAttempt(attempt);
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        var dto = result.Data!;
+        var dto = result.Value!;
         Assert.Equal("done", dto.Status);
         Assert.Equal(5m, dto.Score);
         Assert.Equal(gradedAt, dto.GradedAt);
@@ -257,29 +319,6 @@ public class GetQuizResultQueryHandlerTests
         Assert.Equal(0, dto.WrongCount);
         Assert.NotNull(dto.Review);
         Assert.Single(dto.Review!);
-    }
-
-    [Fact]
-    public async Task Handle_WhenDone_PendingCountIsZeroEvenIfUngradedAnswersSomehowExist()
-    {
-        // Arrange - inconsistent data scenario: attempt is Graded but an answer still has Score == null
-        var quiz = CreateQuiz(dueDate: DateTimeOffset.UtcNow.AddDays(-1), questions:
-        [
-            new QuestionLessonQuiz { QuestionId = 1, Question = CreateWrittenQuestion(1), Degree = 10m }
-        ]);
-        SetupQuiz(quiz);
-
-        var attempt = CreateAttempt(QuizAttemptStatus.Graded, degree: 0m, answers:
-        [
-            new AttemptAnswer { QuestionId = 1, Score = null }
-        ]);
-        SetupAttempt(attempt);
-
-        // Act
-        var result = await _handler.Handle(ValidQuery, CancellationToken.None);
-
-        // Assert
-        Assert.Equal(0, result.Data!.PendingCount); // hardcoded, doesn't reflect actual answer state
     }
 
     #endregion
@@ -291,23 +330,41 @@ public class GetQuizResultQueryHandlerTests
     {
         // Arrange
         var question = CreateMcqQuestion(id: 1, correctChoiceId: 100);
-        var quiz = CreateQuiz(dueDate: DateTimeOffset.UtcNow.AddDays(-1), questions:
-        [
-            new QuestionLessonQuiz { QuestionId = 1, Question = question, Degree = 5m }
-        ]);
+        var quiz = CreateQuiz(
+            dueDate: DateTimeOffset.UtcNow.AddDays(-1),
+            questions:
+            [
+                new QuizQuestion
+                {
+                    QuestionId = 1,
+                    Question = question,
+                    Degree = 5m,
+                },
+            ]
+        );
         SetupQuiz(quiz);
 
-        var attempt = CreateAttempt(QuizAttemptStatus.Graded, degree: 0m, answers:
-        [
-            new AttemptAnswer { QuestionId = 1, ChoiceId = 101, IsCorrect = false, Score = 0m } // wrong answer
-        ]);
+        var attempt = CreateAttempt(
+            QuizAttemptStatus.Graded,
+            degree: 0m,
+            answers:
+            [
+                new AttemptAnswer
+                {
+                    QuestionId = 1,
+                    ChoiceId = 101,
+                    IsCorrect = false,
+                    Score = 0m,
+                }, // wrong answer
+            ]
+        );
         SetupAttempt(attempt);
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        var reviewItem = Assert.Single(result.Data!.Review!);
+        var reviewItem = Assert.Single(result.Value!.Review!);
         Assert.Equal(2, reviewItem.Choices!.Count);
         Assert.True(reviewItem.Choices.Single(c => c.ChoiceId == 100).IsCorrect);
         Assert.Equal(101, reviewItem.SelectedChoiceId);
@@ -324,23 +381,40 @@ public class GetQuizResultQueryHandlerTests
     {
         // Arrange
         var question = CreateWrittenQuestion(id: 1);
-        var quiz = CreateQuiz(dueDate: DateTimeOffset.UtcNow.AddDays(-1), questions:
-        [
-            new QuestionLessonQuiz { QuestionId = 1, Question = question, Degree = 10m }
-        ]);
+        var quiz = CreateQuiz(
+            dueDate: DateTimeOffset.UtcNow.AddDays(-1),
+            questions:
+            [
+                new QuizQuestion
+                {
+                    QuestionId = 1,
+                    Question = question,
+                    Degree = 10m,
+                },
+            ]
+        );
         SetupQuiz(quiz);
 
-        var attempt = CreateAttempt(QuizAttemptStatus.Graded, degree: 8m, answers:
-        [
-            new AttemptAnswer { QuestionId = 1, TextAnswer = "student's answer", Score = 8m }
-        ]);
+        var attempt = CreateAttempt(
+            QuizAttemptStatus.Graded,
+            degree: 8m,
+            answers:
+            [
+                new AttemptAnswer
+                {
+                    QuestionId = 1,
+                    TextAnswer = "student's answer",
+                    Score = 8m,
+                },
+            ]
+        );
         SetupAttempt(attempt);
 
         // Act
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        var reviewItem = Assert.Single(result.Data!.Review!);
+        var reviewItem = Assert.Single(result.Value!.Review!);
         Assert.Null(reviewItem.Choices);
         Assert.Equal("model answer", reviewItem.CorrectWrittenAnswer);
         Assert.Equal("student's answer", reviewItem.TextAnswer);
@@ -355,10 +429,18 @@ public class GetQuizResultQueryHandlerTests
     public async Task Handle_ReviewForQuestionWithNoAnswer_HasNullSelectionAndScore()
     {
         // Arrange - student left a question blank entirely
-        var quiz = CreateQuiz(dueDate: DateTimeOffset.UtcNow.AddDays(-1), questions:
-        [
-            new QuestionLessonQuiz { QuestionId = 1, Question = CreateMcqQuestion(1, 100), Degree = 5m }
-        ]);
+        var quiz = CreateQuiz(
+            dueDate: DateTimeOffset.UtcNow.AddDays(-1),
+            questions:
+            [
+                new QuizQuestion
+                {
+                    QuestionId = 1,
+                    Question = CreateMcqQuestion(1, 100),
+                    Degree = 5m,
+                },
+            ]
+        );
         SetupQuiz(quiz);
 
         var attempt = CreateAttempt(QuizAttemptStatus.Graded, answers: []); // no answers at all
@@ -368,7 +450,7 @@ public class GetQuizResultQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        var reviewItem = Assert.Single(result.Data!.Review!);
+        var reviewItem = Assert.Single(result.Value!.Review!);
         Assert.Null(reviewItem.SelectedChoiceId);
         Assert.Null(reviewItem.IsCorrect);
         Assert.Null(reviewItem.Score);
@@ -390,8 +472,8 @@ public class GetQuizResultQueryHandlerTests
         var result = await _handler.Handle(ValidQuery, CancellationToken.None);
 
         // Assert
-        Assert.Equal(4, result.Data!.TabSwitchCount);
-        Assert.Equal(2, result.Data.CopyPasteAttemptCount);
+        Assert.Equal(4, result.Value!.TabSwitchCount);
+        Assert.Equal(2, result.Value.CopyPasteAttemptCount);
     }
 
     #endregion

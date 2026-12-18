@@ -1,26 +1,36 @@
-﻿using FluentAssertions;
-using Microsoft.AspNetCore.Identity;
-using NSubstitute;
-using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Common.Responses.Generic;
-using Prisma.Application.Features.Students.Commands.ChangePasswordCommand;
-using Prisma.Domain.Entities.UserAggregate;
-using Prisma.Domain.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Ardalis.Result;
+using FluentAssertions;
+using Microsoft.AspNetCore.Identity;
+using NSubstitute;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.Services;
+using Prisma.Application.Features.Students.Commands.ChangePasswordCommand;
+using Prisma.Domain.Entities.UserAggregate;
 using Xunit;
 
 namespace Prisma.Application.Tests.Features.Students.Commands;
 
 public class ChangePasswordCommandHandlerTests
 {
-    private readonly ICurrentUserService _currentUserService = Substitute.For<ICurrentUserService>();
+    private readonly ICurrentUserService _currentUserService =
+        Substitute.For<ICurrentUserService>();
 
     private readonly UserManager<User> _userManager = Substitute.For<UserManager<User>>(
-        Substitute.For<IUserStore<User>>(), null, null, null, null, null, null, null, null);
+        Substitute.For<IUserStore<User>>(),
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+    );
 
     private readonly ChangePasswordCommandHandler _sut;
 
@@ -37,10 +47,12 @@ public class ChangePasswordCommandHandlerTests
         _currentUserService.UserId.Returns((Guid?)null); // مستخدم غير مسجل دخول
 
         // Act
-        Func<Task> act = async () => await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(command, CancellationToken.None);
 
         // Assert
-        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("User is not authenticated.");
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.Unauthorized);
+        result.Errors.Should().Contain("User is not authenticated.");
     }
 
     [Fact]
@@ -55,10 +67,11 @@ public class ChangePasswordCommandHandlerTests
         _userManager.FindByIdAsync(currentUserId.ToString()).Returns((User)null);
 
         // Act
-        Func<Task> act = async () => await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(command, CancellationToken.None);
 
         // Assert
-        await act.Should().ThrowAsync<NotFoundException>();
+        result.IsSuccess.Should().BeFalse();
+        result.Status.Should().Be(ResultStatus.NotFound);
     }
 
     [Fact]
@@ -73,13 +86,11 @@ public class ChangePasswordCommandHandlerTests
         _userManager.FindByIdAsync(currentUserId.ToString()).Returns(fakeUser);
 
         // تجهيز خطأ وهمي من الـ Identity (مثلاً كلمة المرور الحالية غير صحيحة)
-        var identityErrors = new IdentityError[]
-        {
-            new() { Description = "Password mismatch." }
-        };
+        var identityErrors = new IdentityError[] { new() { Description = "Password mismatch." } };
         var identityResult = IdentityResult.Failed(identityErrors);
 
-        _userManager.ChangePasswordAsync(fakeUser, command.CurrentPassword, command.NewPassword)
+        _userManager
+            .ChangePasswordAsync(fakeUser, command.CurrentPassword, command.NewPassword)
             .Returns(identityResult);
 
         // Act
@@ -87,9 +98,9 @@ public class ChangePasswordCommandHandlerTests
 
         // Assert
         result.Should().NotBeNull();
-        result.Succeeded.Should().BeFalse();
-        result.Message.Should().Contain("Password mismatch.");
-        result.Data.Should().BeFalse();
+        result.IsSuccess.Should().BeFalse();
+        result.GetResultMessage().Should().Contain("Password mismatch.");
+        result.Value.Should().BeFalse();
     }
 
     [Fact]
@@ -104,7 +115,8 @@ public class ChangePasswordCommandHandlerTests
         _userManager.FindByIdAsync(currentUserId.ToString()).Returns(fakeUser);
 
         // محاكاة نجاح عملية تغيير كلمة المرور في الـ Identity
-        _userManager.ChangePasswordAsync(fakeUser, command.CurrentPassword, command.NewPassword)
+        _userManager
+            .ChangePasswordAsync(fakeUser, command.CurrentPassword, command.NewPassword)
             .Returns(IdentityResult.Success);
 
         // Act
@@ -112,10 +124,10 @@ public class ChangePasswordCommandHandlerTests
 
         // Assert
         result.Should().NotBeNull();
-        result.Succeeded.Should().BeTrue();
-        result.Data.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeTrue();
 
         // التعديل الصحيح: هنا نتوقع أن تكون الرسالة "Success" بدلاً من null بناءً على منطق الـ Base Result لديك عند النجاح
-        result.Message.Should().Be("Success");
+        result.GetResultMessage().Should().Be("Success");
     }
 }

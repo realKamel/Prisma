@@ -1,24 +1,28 @@
-﻿using MediatR;
+using Ardalis.Result;
+using MediatR;
+using Prisma.Application.Abstractions.Identity;
 using Prisma.Application.Abstractions.Services;
-using Prisma.Application.Common.Responses;
 using Prisma.Domain.Interfaces;
-using Prisma.Domain.Specifications.Teacher;
+using Prisma.Domain.Specifications.Teachers;
 
 namespace Prisma.Application.Features.TeacherPreferences.Commands.UpdateAccentColor;
 
 public sealed class UpdateAccentColorCommandHandler(
     IUnitOfWork unitOfWork,
-    ICurrentUserService currentUserService)
-    : IRequestHandler<UpdateAccentColorCommand, Result>
+    ICurrentUserService currentUserService
+) : IRequestHandler<UpdateAccentColorCommand, Result>
 {
     public async Task<Result> Handle(UpdateAccentColorCommand request, CancellationToken ct)
     {
         if (currentUserService.UserId is not { } teacherId)
         {
-            return Result.Failure("المستخدم غير مصرح له");
+            return Result.Error("المستخدم غير مصرح له");
         }
 
-        var repository = unitOfWork.GetOrCreateRepository<Prisma.Domain.Entities.TeacherPreferences, Guid>();
+        var repository = unitOfWork.GetOrCreateRepository<
+            Prisma.Domain.Entities.TeacherPreferences,
+            Guid
+        >();
         var spec = new TeacherPreferencesByTeacherIdSpecification(teacherId);
         var preferences = await repository.FirstOrDefaultAsync(spec, ct);
 
@@ -36,6 +40,6 @@ public sealed class UpdateAccentColorCommandHandler(
 
         await unitOfWork.SaveChangesAsync(ct);
 
-        return Result.Success("تم حفظ اللون بنجاح");
+        return Result.SuccessWithMessage("تم حفظ اللون بنجاح");
     }
 }

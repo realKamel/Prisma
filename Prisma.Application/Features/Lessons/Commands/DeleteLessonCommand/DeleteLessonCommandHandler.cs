@@ -1,57 +1,119 @@
-﻿using MediatR;
-using Microsoft.AspNetCore.Identity;
+using Ardalis.Result;
+using MediatR;
+using Prisma.Application.Abstractions.Identity;
+using Prisma.Application.Abstractions.ObjectStorage;
 using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Common.Constants;
-using Prisma.Application.Common.Responses.Generic;
+using Prisma.Domain.Entities.EnrollmentAggregate;
 using Prisma.Domain.Entities.LessonAggregate;
-using Prisma.Domain.Entities.UserAggregate;
-using Prisma.Domain.Exceptions;
 using Prisma.Domain.Interfaces;
 using Prisma.Domain.Specifications.Lessons;
 
 namespace Prisma.Application.Features.Lessons.Commands.DeleteLessonCommand;
 
-public class DeleteLessonCommandHandler(
-    IUnitOfWork _unitOfWork,
-    ICurrentUserService _currentUserService,
-    UserManager<User> _userManager,
+public sealed class DeleteLessonCommandHandler(
+    IUnitOfWork unitOfWork,
+    ICurrentUserService currentUserService,
+    IIdentityService identityService,
     IStorageService storageService,
-    IVideoStorageService videoStorageService)
-    : IRequestHandler<DeleteLessonCommand, Result<string>>
+    IVideoStorageService videoStorageService
+) : IRequestHandler<DeleteLessonCommand, Result>
 {
-    public async Task<Result<string>> Handle(DeleteLessonCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        DeleteLessonCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        var userId = _currentUserService.UserId;
+        var userId = currentUserService.UserId;
+
         if (userId is null)
-            throw new UnauthorizedException("User must be authenticated to delete a lesson.");
+        {
+            return Result.Unauthorized();
+        }
 
-        var user = await _userManager.FindByIdAsync(userId.ToString());
+        var user = await identityService.FindByIdAsync(userId.Value, cancellationToken);
 
+        if (
+            user is null
+            || !currentUserService.IsInAnyRole(
+                [AppRoles.Admin, AppRoles.Teacher, AppRoles.Assistant],
+                cancellationToken
+            )
+        )
+        {
+            return Result.Unauthorized();
+        }
 
-        var roles = await _userManager.GetRolesAsync(user);
-        if (!roles.Contains(AppRoles.Teacher)&& !roles.Contains(AppRoles.Assistant) && !roles.Contains(AppRoles.Admin))
-            throw new UnauthorizedException("Only teachers, assistants, and admins can delete lessons");
+        var lessonRepository = unitOfWork.GetOrCreateRepository<Lesson, int>();
+        var enrollmentRepository = unitOfWork.GetOrCreateRepository<Enrollment, int>();
 
+        var lessonInfo = await lessonRepository.FirstOrDefaultAsync(
+            new LessonWithProjectionSpec<LessonDeletionInfo>(
+                request.LessonId,
+                l => new LessonDeletionInfo(
+                    l.Id,
+                    l.ImageThumbnailUrl,
+                    l.Enrollments.Select(e => e.Id).ToList(),
+                    l.Sections.Select(s => s.AssetId).ToList()
+                )
+            ),
+            cancellationToken
+        );
 
-        var lessonRepository = _unitOfWork.GetOrCreateRepository<Lesson, int>();
+        if (lessonInfo is null)
+        {
+            return Result.NotFound($"Lesson with id '{request.LessonId}' was not found");
+        }
 
-        var lesson = await lessonRepository.FirstOrDefaultAsync(new LessonWithEnrollmentSpec(request.LessonId), cancellationToken);
+        foreach (var enrollmentId in lessonInfo.EnrollmentIds)
+        {
+            var stub = new Enrollment { Id = enrollmentId };
+            enrollmentRepository.Delete(stub);
+        }
+
+        if (lessonInfo.ImageThumbnailUrl != null)
+        {
+            await storageService.DeleteFileAsync(
+                storageService.DefaultBucketName,
+                lessonInfo.ImageThumbnailUrl,
+                cancellationToken
+            );
+        }
+
+        foreach (var assetId in lessonInfo.SectionAssetIds.Where(a => a != null))
+        {
+            await videoStorageService.DeleteVideoAsync(assetId!, cancellationToken);
+        }
+
+        // var lessonStub = new Lesson { Id = lessonInfo.Id };
+        var lesson = await lessonRepository.GetByIdAsync(lessonInfo.Id, cancellationToken);
+
         if (lesson is null)
-            throw new NotFoundException("Lesson", request.LessonId);
+        {
+            return Result.NoContent();
+        }
 
-        if (lesson.Enrollments != null)
-            lesson.Enrollments.Clear();
-        
-        if(lesson.ImageThumbnailUrl!=null)
-            await storageService.DeleteFileAsync(storageService.DefaultBucketName,lesson.ImageThumbnailUrl);
-
-        if (lesson.Sections != null)
-            foreach(var section in lesson.Sections)
-                if(section.AssetId!=null)
-                    await videoStorageService.DeleteVideoAsync(section.AssetId);
-                    
         lessonRepository.Delete(lesson);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result<string>.Success("Lesson deleted successfully");
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.NoContent();
     }
+
+    // private static bool IsInRole(string? role)
+    // {
+    //     if (role is null)
+    //     {
+    //         return false;
+    //     }
+    //
+    //     return role == AppRoles.Admin || role == AppRoles.Teacher || role == AppRoles.Assistant;
+    // }
+
+    public sealed record LessonDeletionInfo(
+        int Id,
+        string? ImageThumbnailUrl,
+        List<int> EnrollmentIds,
+        List<string?> SectionAssetIds
+    );
 }

@@ -1,24 +1,27 @@
-﻿using MediatR;
+using Ardalis.Result;
 using Microsoft.AspNetCore.Http;
-using Prisma.Application.Common.Responses.Generic;
+using Prisma.Application.Abstractions.Messaging;
 
-namespace Prisma.Application.Features.Lessons.Commands.CreateLessonDetails;
+namespace Prisma.Application.Features.Lessons.Commands.CreateLessonDetailsCommand;
 
-public record CreateLessonDetailsCommand(
+public sealed record CreateLessonDetailsCommand(
     string Title,
     string? Description,
     decimal Price,
+    string Currency,
     int? PrerequisiteLessonId,
-    List<ChapterCreateDto> Chapters,
+    IList<ChapterCreateDto> Chapters,
     bool AssignmentEnabled,
     IFormFile? AssignmentFile,
     DateTimeOffset? AssignmentDueDate,
     bool IsPublished,
-    List<int> AcademicYearIds ,
-    List<string> Outcomes,
-    IFormFile? ImageFile
-) : IRequest<Result<CreateLessonResponse>>;
+    IList<int> AcademicYearIds,
+    IList<string> Outcomes,
+    IFormFile? ImageFile,
+    Guid? TeacherId,
+    long ValidityDurationInSeconds
+) : ICommand<Result<CreateLessonResponse>>;
 
-public record ChapterCreateDto(string Name, string? VideoFileName);
+public record ChapterCreateDto(string Name, string? VideoFileName, double VideoDurationSeconds);
 
-public record CreateLessonResponse(int lessonId, List<int> sectionIds);
+public record CreateLessonResponse(int LessonId, IList<int> SectionIds);

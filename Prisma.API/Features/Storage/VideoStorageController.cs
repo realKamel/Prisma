@@ -1,49 +1,62 @@
 using System.Text.Json;
+using Ardalis.Result;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Prisma.API.Common;
+using Prisma.API.Common.RateLimitConfigurations;
+using Prisma.Application.Abstractions.Services;
 using Prisma.Application.Features.Storage.Commands.DeleteVideo;
 using Prisma.Application.Features.Storage.Commands.MuxWebhook;
 using Prisma.Application.Features.Storage.Queries.GetAudioUrl;
 using Prisma.Application.Features.Storage.Queries.GetUploadUrl;
 using Prisma.Application.Features.Storage.Queries.GetVideoUrl;
 
-
 namespace Prisma.API.Features.Storage;
 
 public class VideoStorageController(IMediator mediator) : ApiController
 {
     [HttpGet("upload-url")]
-    public async Task<IActionResult> GetUploadUrl([FromQuery] int sectionId)
+    public async Task<Result<VideoUploadResult>> GetUploadUrl([FromQuery] int sectionId, [FromQuery] string? guidId)
     {
-        var result = await mediator.Send(new GetUploadUrlQuery(sectionId));
-        return Ok(result);
+        return await mediator.Send(new GetUploadUrlQuery(sectionId, guidId));
     }
+
     [HttpGet("video-url")]
-    public async Task<IActionResult> GetVideoUrl([FromQuery] string objectKey)
+    public async Task<Result<string>> GetVideoUrl([FromQuery] string objectKey)
     {
         var url = await mediator.Send(new GetVideoUrlQuery(objectKey));
-        return Ok(url);
+        return Result<string>.Success(url);
     }
+
     [HttpGet("audio-url")]
-    public async Task<IActionResult> GetAudioUrl([FromQuery] string objectKey)
+    public async Task<Result<string>> GetAudioUrl([FromQuery] string objectKey)
     {
         var url = await mediator.Send(new GetAudioUrlQuery(objectKey));
-        return Ok(url);
+        return Result<string>.Success(url);
     }
+
     [HttpDelete("delete")]
-    public async Task<IActionResult> Delete([FromQuery] string objectKey, CancellationToken cancellationToken)
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<Result> Delete(
+        [FromQuery] string objectKey,
+        CancellationToken cancellationToken
+    )
     {
         await mediator.Send(new DeleteVideoCommand(objectKey), cancellationToken);
-        return Ok();
+        return Result.Success();
     }
+
     [HttpPost("mux-webhook")]
-    public async Task<IActionResult> Handle([FromBody] JsonElement payload, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        [FromBody] JsonElement payload,
+        CancellationToken cancellationToken
+    )
     {
         var eventType = payload.GetProperty("type").GetString();
 
         if (eventType != "video.asset.ready")
-            return Ok();
+            return Result.Success();
 
         var data = payload.GetProperty("data");
         var assetId = data.GetProperty("id").GetString()!;
@@ -51,10 +64,11 @@ public class VideoStorageController(IMediator mediator) : ApiController
         var passthrough = data.GetProperty("passthrough").GetString()!;
 
         if (!int.TryParse(passthrough, out var sectionId))
-            return BadRequest();
+            return Result.Error("Invalid passthrough section id.");
 
-        await mediator.Send(new MuxWebhookCommand(assetId, playbackId, sectionId), cancellationToken);
-
-        return Ok();
+        return await mediator.Send(
+            new MuxWebhookCommand(assetId, playbackId, sectionId),
+            cancellationToken
+        );
     }
 }

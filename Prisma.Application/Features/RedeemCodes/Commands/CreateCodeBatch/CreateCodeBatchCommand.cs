@@ -1,17 +1,13 @@
-using MediatR;
-using Prisma.Application.Common.Responses.Generic;
+using Ardalis.Result;
+using Prisma.Application.Abstractions.Messaging;
 
 namespace Prisma.Application.Features.RedeemCodes.Commands.CreateCodeBatch;
 
-public record CreateCodeBatchCommand(
+public sealed record CreateCodeBatchCommand(
     int AcademicYearId,
     int LessonId,
     int Count,
     string? Prefix
-) : IRequest<Result<CreateCodeBatchResponse>>;
+) : ICommand<Result<CreateCodeBatchResponse>>;
 
-public class CreateCodeBatchResponse
-{
-    public int BatchId { get; set; }
-    public List<string> Codes { get; set; } = new();
-}
+public sealed record CreateCodeBatchResponse(int BatchId, IList<string> Codes);

@@ -1,33 +1,41 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Prisma.Domain.Entities.UserAggregate;
+using Prisma.Infrastructure.Persistence.Configurations.ValueObjectConfigurations;
 
 namespace Prisma.Infrastructure.Persistence.Configurations;
 
-public class UserConfiguration : IEntityTypeConfiguration<User>
+internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
         builder.ToTable("Users");
 
+        builder.ComplexProperty(u => u.FullName)
+            .ConfigureFullName<User>();
+        builder.ComplexProperty(u => u.MobilePhoneNumber)
+            .ConfigurePhoneNumber<User>(columnName: "MobilePhoneNumber");
+        builder.ComplexProperty(u => u.EmailAddress)
+            .ConfigureEmailAddress<User>(columnName: "EmailAddress");
+        builder.HasQueryFilter(u => !u.IsDeleted);
 
-        builder
-            .HasMany(x => x.Claims)
-            .WithOne()
-            .HasForeignKey(x => x.UserId);
-
+        builder.HasMany(x => x.Claims).WithOne().HasForeignKey(x => x.UserId);
 
         builder
             .HasIndex(u => u.NormalizedEmail)
-            .HasDatabaseName("EmailIndex");
+            .IsUnique()
+            .HasDatabaseName("EmailIndex")
+            .HasFilter("\"IsDeleted\" = false");
 
         builder
-            .HasIndex("NormalizedUserName")
+            .HasIndex(u => u.NormalizedUserName)
             .IsUnique()
-            .HasFilter("\"IsDeleted\" = false")
-            .HasDatabaseName("UserNameIndex");
-
-        builder.HasIndex(x => x.PhoneNumber)
+            .HasDatabaseName("UserNameIndex")
             .HasFilter("\"IsDeleted\" = false");
+
+        builder.HasIndex(x => x.PhoneNumber).IsUnique().HasFilter("\"IsDeleted\" = false");
+
+        builder.Property(x => x.SeenTours).HasDefaultValueSql("'{}'");
+        
     }
 }
